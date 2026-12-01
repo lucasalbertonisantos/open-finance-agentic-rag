@@ -10,6 +10,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+/**
+ * Integration test that starts the application with a real database. It requires Docker.
+ */
 @Tag("integration")
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -19,6 +22,9 @@ class ApplicationTests {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+	/**
+	 * Checks that pgvector orders vectors by cosine distance, closest first.
+	 */
 	@Test
 	void ranksTheClosestVectorFirst() {
 		String closest = jdbc.queryForObject(
