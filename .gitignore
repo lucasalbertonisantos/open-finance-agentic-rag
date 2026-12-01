@@ -1,0 +1,16 @@
+# Secrets
+.env
+.env.*
+
+# Build output and dependencies
+target/
+node_modules/
+dist/
+.venv/
+__pycache__/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
