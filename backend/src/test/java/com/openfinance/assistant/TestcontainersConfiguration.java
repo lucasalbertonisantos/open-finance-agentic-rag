@@ -13,7 +13,7 @@ import org.testcontainers.utility.DockerImageName;
  * Provides a temporary PostgreSQL database with pgvector for integration tests.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
 	/**
 	 * Creates the database container. Spring receives its connection details automatically.
