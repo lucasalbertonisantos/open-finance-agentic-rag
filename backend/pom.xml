@@ -15,6 +15,7 @@
 	<description>Agentic RAG assistant for Open Finance Brasil</description>
 	<properties>
 		<java.version>25</java.version>
+		<pdfbox.version>3.0.8</pdfbox.version>
 		<!-- Integration tests need Docker, so they only run with -Pintegration -->
 		<excludedGroups>integration</excludedGroups>
 	</properties>
@@ -34,6 +35,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>${pdfbox.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>
