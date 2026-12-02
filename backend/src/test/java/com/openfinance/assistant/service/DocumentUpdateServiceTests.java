@@ -121,12 +121,14 @@ class DocumentUpdateServiceTests {
 
 	/**
 	 * Checks the whole way of a question: after the update, a question about revoking consent
-	 * finds a passage about revocation among the closest ones.
+	 * finds a passage about revocation among the closest ones. Saving the chunks clears the
+	 * persistence context, so the document is read again before it is activated.
 	 */
 	@Test
 	void findsThePassagesThatAnswerAQuestion() {
 		service.update(CODE);
-		document.setStatus(DocumentStatus.ACTIVE);
+		documents.findByCode(CODE).orElseThrow().setStatus(DocumentStatus.ACTIVE);
+		documents.flush();
 
 		List<DocumentChunk> nearest = chunks.findNearest(embeddings.embedQuery("Como o cliente revoga o consentimento?"),
 				3);
