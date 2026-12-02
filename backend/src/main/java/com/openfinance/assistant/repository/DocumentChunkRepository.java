@@ -25,6 +25,14 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 	List<DocumentChunk> findByDocumentOrderByPosition(Document document);
 
 	/**
+	 * Counts the chunks of a document.
+	 *
+	 * @param document document of the chunks
+	 * @return the number of chunks
+	 */
+	long countByDocument(Document document);
+
+	/**
 	 * Deletes all chunks of a document, before its new chunks are saved.
 	 *
 	 * @param document document of the chunks

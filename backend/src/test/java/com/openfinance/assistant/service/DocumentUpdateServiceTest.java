@@ -121,6 +121,21 @@ class DocumentUpdateServiceTest {
 	}
 
 	/**
+	 * Checks that an approved new version is stored and gets new chunks, even though its
+	 * text changed.
+	 */
+	@Test
+	void replacesTheChunksOfAnApprovedNewVersion() {
+		when(ingestion.acceptNewVersion(CODE, CONTENT)).thenReturn(IngestionOutcome.STORED);
+
+		IngestionReport report = service.acceptNewVersion(CODE);
+
+		assertThat(report).isEqualTo(new IngestionReport(CODE, IngestionOutcome.STORED, 2));
+		verify(ingestion, never()).ingest(CODE, CONTENT);
+		verify(chunks).deleteByDocument(document);
+	}
+
+	/**
 	 * Checks that the chunks are kept when the text did not change.
 	 */
 	@Test

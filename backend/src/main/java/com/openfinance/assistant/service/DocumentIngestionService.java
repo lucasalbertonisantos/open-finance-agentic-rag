@@ -97,6 +97,29 @@ public class DocumentIngestionService {
 	}
 
 	/**
+	 * Stores the text of a new version of a document, even if it differs from the stored
+	 * one, because the change was approved.
+	 *
+	 * @param code code of the document in the document table
+	 * @param content content of the downloaded file
+	 * @return {@link IngestionOutcome#STORED}
+	 * @throws IllegalArgumentException if the code is not registered
+	 * @throws IllegalStateException if the document has no implementation yet
+	 */
+	@Transactional
+	public IngestionOutcome acceptNewVersion(String code, byte[] content) {
+		Document document = repository.findByCode(code)
+			.orElseThrow(() -> new IllegalArgumentException("Unknown document code: " + code));
+		DocumentProcessor processor = processorFor(code);
+		document.setLastCheckedAt(Instant.now());
+		document.setFailedChecks(0);
+		document.setExtractedText(processor.extractText(content));
+		document.setContentHash(sha256(content));
+		log.info("The new version of document {} was accepted", code);
+		return IngestionOutcome.STORED;
+	}
+
+	/**
 	 * Records that the source of a document answered 404 or 410. The document is deactivated
 	 * after the configured number of consecutive answers like this.
 	 *

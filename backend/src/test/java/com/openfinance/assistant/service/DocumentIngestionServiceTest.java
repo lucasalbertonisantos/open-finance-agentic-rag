@@ -108,6 +108,22 @@ class DocumentIngestionServiceTest {
 	}
 
 	/**
+	 * Checks that an approved new version is stored even though its text changed, without
+	 * changing the status, which the approval sets.
+	 */
+	@Test
+	void storesAnApprovedNewVersion() {
+		when(document.getContentHash()).thenReturn("a".repeat(64));
+		when(document.getExtractedText()).thenReturn("old text");
+
+		assertThat(service.acceptNewVersion(CODE, CONTENT)).isEqualTo(IngestionOutcome.STORED);
+
+		verify(document).setExtractedText("text");
+		verify(document).setContentHash(CONTENT_HASH);
+		verify(document, never()).setStatus(any());
+	}
+
+	/**
 	 * Checks that a successful check records its time and clears previous failures.
 	 */
 	@Test

@@ -32,6 +32,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * start(code).download().extractText().chunk().split().embed().save();
  * }</pre>
  *
+ * To accept a new version that was approved, the text step is replaced:
+ *
+ * <pre>{@code
+ * start(code).download().acceptNewVersion().chunk().split().embed().save();
+ * }</pre>
+ *
  * A failure in any step becomes an {@link IngestionException} that names the document, the
  * step and the reason. When the text did not change, or changed and needs review, the next
  * steps do nothing and the current chunks are kept. Only the last step writes the chunks, in
@@ -91,6 +97,18 @@ public class DocumentUpdateService {
 	 */
 	public IngestionReport update(String code) {
 		return start(code).download().extractText().chunk().split().embed().save();
+	}
+
+	/**
+	 * Runs all steps for an approved new version: its text is stored even if it differs from
+	 * the current one, and its chunks are replaced.
+	 *
+	 * @param code code of the document in the document table
+	 * @return what happened and how many chunks were saved
+	 * @throws IngestionException if a step fails
+	 */
+	public IngestionReport acceptNewVersion(String code) {
+		return start(code).download().acceptNewVersion().chunk().split().embed().save();
 	}
 
 	/**
@@ -203,6 +221,20 @@ public class DocumentUpdateService {
 					() -> ingestion.ingest(code, content));
 			String text = outcome == IngestionOutcome.STORED
 					? documents.findByCode(code).map(Document::getExtractedText).orElseThrow() : null;
+			return new ChunkText(code, outcome, text);
+		}
+
+		/**
+		 * Extracts and stores the text of an approved new version, even if it differs from
+		 * the stored one.
+		 *
+		 * @return the chunk step
+		 * @throws IngestionException if the text cannot be extracted or stored
+		 */
+		public ChunkText acceptNewVersion() {
+			IngestionOutcome outcome = step(code, IngestionStep.EXTRACT_TEXT,
+					() -> ingestion.acceptNewVersion(code, content));
+			String text = documents.findByCode(code).map(Document::getExtractedText).orElseThrow();
 			return new ChunkText(code, outcome, text);
 		}
 
