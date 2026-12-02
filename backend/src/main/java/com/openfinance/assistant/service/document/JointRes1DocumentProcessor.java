@@ -47,16 +47,25 @@ public class JointRes1DocumentProcessor implements DocumentProcessor {
 	}
 
 	/**
-	 * Extracts the text of the PDF, removes the page header and footer, and splits the text
-	 * into articles.
+	 * Extracts the text of the PDF and removes the page header and footer.
 	 *
 	 * @param content content of the PDF file
-	 * @return the preamble and one chunk per article, in document order
+	 * @return the text of the regulation
 	 */
 	@Override
-	public List<Chunk> process(byte[] content) {
-		String text = extractor.extract(content);
-		return chunker.chunk(DOCUMENT_NAME, removePageHeaderAndFooter(text));
+	public String extractText(byte[] content) {
+		return removePageHeaderAndFooter(extractor.extract(content));
+	}
+
+	/**
+	 * Splits the regulation into the preamble and one chunk per article.
+	 *
+	 * @param text text returned by {@link #extractText(byte[])}
+	 * @return the chunks in document order
+	 */
+	@Override
+	public List<Chunk> chunk(String text) {
+		return chunker.chunk(DOCUMENT_NAME, text);
 	}
 
 	/**

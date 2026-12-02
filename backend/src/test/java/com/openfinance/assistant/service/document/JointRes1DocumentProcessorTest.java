@@ -37,7 +37,7 @@ class JointRes1DocumentProcessorTest {
 	 */
 	@Test
 	void createsThePreambleAndOneChunkPerArticle() {
-		List<Chunk> chunks = processor.process(SampleRegulation.pdf());
+		List<Chunk> chunks = processor.chunk(processor.extractText(SampleRegulation.pdf()));
 
 		assertThat(chunks).extracting(Chunk::section).first().isEqualTo("Preamble");
 		assertThat(chunks).extracting(Chunk::section)
@@ -51,7 +51,7 @@ class JointRes1DocumentProcessorTest {
 	 */
 	@Test
 	void keepsNoPageHeaderOrFooterInTheChunks() {
-		List<String> lines = processor.process(SampleRegulation.pdf())
+		List<String> lines = processor.chunk(processor.extractText(SampleRegulation.pdf()))
 			.stream()
 			.flatMap(chunk -> chunk.text().lines())
 			.map(String::strip)

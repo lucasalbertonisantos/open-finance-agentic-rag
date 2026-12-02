@@ -5,8 +5,8 @@ import java.util.List;
 import com.openfinance.assistant.model.Chunk;
 
 /**
- * Turns the content of one covered document into chunks. Each document has its own
- * implementation, selected by the code registered in the document table.
+ * Turns the content of one covered document into text and chunks. Each document has its
+ * own implementation, selected by the code registered in the document table.
  */
 public interface DocumentProcessor {
 
@@ -18,11 +18,20 @@ public interface DocumentProcessor {
 	String code();
 
 	/**
-	 * Turns the content of the document into chunks.
+	 * Extracts the text of the document, without content that is not part of it, such as
+	 * page headers and footers.
 	 *
 	 * @param content content of the downloaded file
+	 * @return the text of the document
+	 */
+	String extractText(byte[] content);
+
+	/**
+	 * Splits the text of the document into chunks.
+	 *
+	 * @param text text returned by {@link #extractText(byte[])}
 	 * @return the chunks in document order
 	 */
-	List<Chunk> process(byte[] content);
+	List<Chunk> chunk(String text);
 
 }
