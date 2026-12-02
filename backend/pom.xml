@@ -17,6 +17,7 @@
 		<java.version>25</java.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
 		<jsoup.version>1.24.1</jsoup.version>
+		<djl.version>0.40.0</djl.version>
 		<!-- Integration tests need Docker, so they only run with -Pintegration -->
 		<excludedGroups>integration</excludedGroups>
 		<jacoco.version>0.8.16</jacoco.version>
@@ -50,6 +51,11 @@
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>pdfbox</artifactId>
 			<version>${pdfbox.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>ai.djl.huggingface</groupId>
+			<artifactId>tokenizers</artifactId>
+			<version>${djl.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.jsoup</groupId>
