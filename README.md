@@ -43,6 +43,14 @@ This runs unit tests only. Integration tests also require Docker:
 ./mvnw test -Pintegration
 ```
 
+Coverage of the tests that ran, with a minimum of 80% of lines:
+
+```
+./mvnw jacoco:report jacoco:check
+```
+
+The report is written to `target/site/jacoco/index.html`.
+
 On Windows PowerShell, use `.\mvnw.cmd test`.
 
 See [docs/architecture.md](docs/architecture.md) for the design and its reasons.

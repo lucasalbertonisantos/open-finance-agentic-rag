@@ -29,3 +29,14 @@ jobs:
 
       - name: Integration tests
         run: ./mvnw -B -ntp test -Pintegration
+
+      - name: Coverage report and minimum check
+        run: ./mvnw -B -ntp jacoco:report jacoco:check
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: backend/target/site/jacoco
+          if-no-files-found: ignore

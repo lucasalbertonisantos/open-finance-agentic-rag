@@ -18,6 +18,9 @@
 		<pdfbox.version>3.0.8</pdfbox.version>
 		<!-- Integration tests need Docker, so they only run with -Pintegration -->
 		<excludedGroups>integration</excludedGroups>
+		<jacoco.version>0.8.16</jacoco.version>
+		<!-- Minimum share of covered lines; the build fails below it -->
+		<jacoco.line.minimum>0.80</jacoco.line.minimum>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -106,6 +109,34 @@
 						</exclude>
 					</excludes>
 				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<configuration>
+					<rules>
+						<rule>
+							<element>BUNDLE</element>
+							<limits>
+								<limit>
+									<counter>LINE</counter>
+									<value>COVEREDRATIO</value>
+									<minimum>${jacoco.line.minimum}</minimum>
+								</limit>
+							</limits>
+						</rule>
+					</rules>
+				</configuration>
+				<executions>
+					<!-- Records coverage of every test run, unit and integration, in target/jacoco.exec -->
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
