@@ -49,6 +49,16 @@ public record SampleDocument(String path, List<String> articles) {
 	public static final SampleDocument MANUAL_CUSTOMER_EXPERIENCE = new SampleDocument(
 			"/documents/manual-experiencia-cliente-in-760-2026", List.of());
 
+	/** Consent API specification, version 3.4.0. */
+	public static final SampleDocument API_CONSENTS = new SampleDocument("/documents/api-consents-3.4.0", List.of());
+
+	/** Accounts API specification, version 2.5.1. */
+	public static final SampleDocument API_ACCOUNTS = new SampleDocument("/documents/api-accounts-2.5.1", List.of());
+
+	/** Resources API specification, version 3.1.0. */
+	public static final SampleDocument API_RESOURCES = new SampleDocument("/documents/api-resources-3.1.0",
+			List.of());
+
 	/**
 	 * Reads the original PDF.
 	 *
@@ -65,6 +75,15 @@ public record SampleDocument(String path, List<String> articles) {
 	 */
 	public byte[] json() {
 		return read(".json");
+	}
+
+	/**
+	 * Reads the OpenAPI specification.
+	 *
+	 * @return the content of the YAML file
+	 */
+	public byte[] yaml() {
+		return read(".yaml");
 	}
 
 	/**
