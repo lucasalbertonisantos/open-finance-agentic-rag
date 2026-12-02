@@ -2,6 +2,7 @@ package com.openfinance.assistant.service;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import com.openfinance.assistant.entity.DocumentStatus;
 import com.openfinance.assistant.model.IngestionOutcome;
 import com.openfinance.assistant.repository.DocumentRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,13 +24,18 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>
  * A different file with the same text only updates the hash. A different text moves the
- * document to review and keeps the stored text until the change is reviewed.
+ * document to review and keeps the stored text until the change is reviewed. A source that
+ * answers 404 or 410 in a configured number of consecutive checks
+ * ({@code openfinance.document.max-not-found-checks}) deactivates the document.
  */
 @Slf4j
 @Service
 public class DocumentIngestionService {
 
 	private final DocumentRepository repository;
+
+	/** Consecutive 404 or 410 responses that deactivate a document. */
+	private final int maxNotFoundChecks;
 
 	private final Map<String, DocumentProcessor> processors;
 
@@ -37,11 +44,14 @@ public class DocumentIngestionService {
 	 *
 	 * @param repository access to the document table
 	 * @param processors all implementations, one per document code
+	 * @param maxNotFoundChecks consecutive 404 or 410 responses that deactivate a document
 	 * @throws IllegalStateException if two implementations have the same code, which stops
 	 * the application from starting
 	 */
-	public DocumentIngestionService(DocumentRepository repository, List<DocumentProcessor> processors) {
+	public DocumentIngestionService(DocumentRepository repository, List<DocumentProcessor> processors,
+			@Value("${openfinance.document.max-not-found-checks}") int maxNotFoundChecks) {
 		this.repository = repository;
+		this.maxNotFoundChecks = maxNotFoundChecks;
 		this.processors = processors.stream()
 			.collect(Collectors.toMap(DocumentProcessor::code, Function.identity(), (first, second) -> {
 				throw new IllegalStateException("Two document processors have the code " + first.code());
@@ -62,6 +72,8 @@ public class DocumentIngestionService {
 		Document document = repository.findByCode(code)
 			.orElseThrow(() -> new IllegalArgumentException("Unknown document code: " + code));
 		DocumentProcessor processor = processorFor(code);
+		document.setLastCheckedAt(Instant.now());
+		document.setFailedChecks(0);
 
 		String hash = sha256(content);
 		if (hash.equals(document.getContentHash())) {
@@ -82,6 +94,27 @@ public class DocumentIngestionService {
 		document.setStatus(DocumentStatus.REVIEW);
 		log.warn("The content of document {} changed; it was moved to review", code);
 		return IngestionOutcome.CONTENT_CHANGED;
+	}
+
+	/**
+	 * Records that the source of a document answered 404 or 410. The document is deactivated
+	 * after the configured number of consecutive answers like this.
+	 *
+	 * @param code code of the document in the document table
+	 * @throws IllegalArgumentException if the code is not registered
+	 */
+	@Transactional
+	public void recordNotFound(String code) {
+		Document document = repository.findByCode(code)
+			.orElseThrow(() -> new IllegalArgumentException("Unknown document code: " + code));
+		int failedChecks = document.getFailedChecks() + 1;
+		document.setFailedChecks(failedChecks);
+		document.setLastCheckedAt(Instant.now());
+		if (failedChecks >= maxNotFoundChecks) {
+			document.setStatus(DocumentStatus.DEACTIVATED);
+			document.setDeactivatedAt(Instant.now());
+			log.warn("The source of document {} was not found {} times; it was deactivated", code, failedChecks);
+		}
 	}
 
 	/**
