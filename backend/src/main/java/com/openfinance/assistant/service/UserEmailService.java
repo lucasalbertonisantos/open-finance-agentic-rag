@@ -1,0 +1,117 @@
+package com.openfinance.assistant.service;
+
+import java.time.LocalDate;
+
+import com.openfinance.assistant.config.UsageProperties;
+import com.openfinance.assistant.config.UserProperties;
+import com.openfinance.assistant.entity.AppUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * Writes the emails sent to the users. The codes are pasted in the API, not opened as links,
+ * so an email scanner that opens links cannot confirm an action by mistake.
+ */
+@Service
+@RequiredArgsConstructor
+public class UserEmailService {
+
+	private final EmailSender sender;
+
+	private final UserProperties users;
+
+	private final UsageProperties usage;
+
+	/**
+	 * Sends the code that confirms a registration, with the usage rules.
+	 *
+	 * @param user registered user
+	 * @param token confirmation code
+	 * @param registeredOn day the user first registered, when the counters renew
+	 */
+	public void sendActivation(AppUser user, String token, LocalDate registeredOn) {
+		sender.send(user.getEmail(), "Confirm your registration", """
+				Hello %s,
+
+				To confirm your registration, send this code to POST /api/users/activation within %d minutes:
+
+				%s
+
+				The answer brings your password. Store it safely: it is shown only once and cannot be \
+				recovered. If you lose it, ask for a new one in POST /api/users/password-reset.
+
+				Usage rules:
+				- Up to %d questions to the assistant per month. When more than one user calls from the \
+				same IP address, that address has up to %d questions per month in total.
+				- Up to %d calls per month to the other APIs.
+				- Only successful calls are counted.
+				- The counters renew every month on day %d, the day of your registration; in shorter \
+				months, on the last day of the month.
+				- You can change your name and date of birth. The email cannot be changed: to use \
+				another email, register it as a new user.
+				- If you delete your account, it is kept for %d days. Registering again in this time \
+				restores it with the new data; after that it is deleted for good.
+
+				If you did not ask for this registration, ignore this email.
+				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token, usage.queryLimit(),
+				usage.sharedIpQueryLimit(), usage.otherLimit(), registeredOn.getDayOfMonth(),
+				users.retentionAfterDeletion().toDays()));
+	}
+
+	/**
+	 * Sends the code that confirms a new password.
+	 *
+	 * @param user user that asked for it
+	 * @param token confirmation code
+	 */
+	public void sendPasswordReset(AppUser user, String token) {
+		sender.send(user.getEmail(), "New password requested", """
+				Hello %s,
+
+				Someone asked for a new password for your account. To confirm, send this code to \
+				POST /api/users/password-reset/confirmation within %d minutes:
+
+				%s
+
+				If it was not you, ignore this email: your current password remains valid until the \
+				code is confirmed.
+				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token));
+	}
+
+	/**
+	 * Sends the code that confirms the deletion of an account.
+	 *
+	 * @param user user that asked for it
+	 * @param token confirmation code
+	 */
+	public void sendDeletionConfirmation(AppUser user, String token) {
+		sender.send(user.getEmail(), "Confirm the deletion of your account", """
+				Hello %s,
+
+				You asked to delete your account. To confirm, send this code to \
+				POST /api/users/deletion/confirmation within %d minutes:
+
+				%s
+
+				The account is kept for %d days: registering again in this time restores it. After \
+				that, it is deleted for good. If it was not you, ignore this email.
+				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token,
+				users.retentionAfterDeletion().toDays()));
+	}
+
+	/**
+	 * Tells that an account was deleted.
+	 *
+	 * @param user deleted user
+	 * @param purgeOn day the account is deleted for good
+	 */
+	public void sendDeletionDone(AppUser user, LocalDate purgeOn) {
+		sender.send(user.getEmail(), "Your account was deleted", """
+				Hello %s,
+
+				Your account was deleted. It will be deleted for good on %s, unless you register \
+				again before that.
+				""".formatted(user.getName(), purgeOn));
+	}
+
+}

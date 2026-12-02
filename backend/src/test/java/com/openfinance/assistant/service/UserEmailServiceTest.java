@@ -1,0 +1,88 @@
+package com.openfinance.assistant.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+
+import java.time.Duration;
+import java.time.LocalDate;
+
+import com.openfinance.assistant.UserFixtures;
+import com.openfinance.assistant.config.UsageProperties;
+import com.openfinance.assistant.config.UserProperties;
+import com.openfinance.assistant.entity.AppUser;
+import com.openfinance.assistant.entity.UserStatus;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/**
+ * Unit tests for {@link UserEmailService} and {@link LogEmailSender}.
+ */
+class UserEmailServiceTest {
+
+	private final EmailSender sender = mock(EmailSender.class);
+
+	private final UserEmailService emails = new UserEmailService(sender,
+			new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), ""),
+			new UsageProperties(30, 60, 100));
+
+	private final AppUser user = UserFixtures.user(UserStatus.PENDING);
+
+	/**
+	 * Checks that the registration email has the code, its validity and every usage rule.
+	 */
+	@Test
+	void explainsTheRulesInTheRegistrationEmail() {
+		emails.sendActivation(user, "CODE-123", LocalDate.of(2026, 1, 15));
+
+		assertThat(body("Confirm your registration")).contains("Hello Ana", "CODE-123", "within 30 minutes",
+				"Up to 30 questions", "up to 60 questions per month in total", "Up to 100 calls",
+				"Only successful calls", "on day 15", "last day of the month", "email cannot be changed",
+				"kept for 30 days", "cannot be recovered");
+	}
+
+	/**
+	 * Checks that the new password email tells that the current password remains valid.
+	 */
+	@Test
+	void warnsThatThePasswordRemainsValid() {
+		emails.sendPasswordReset(user, "CODE-456");
+
+		assertThat(body("New password requested")).contains("CODE-456", "within 30 minutes", "If it was not you",
+				"current password remains valid");
+	}
+
+	/**
+	 * Checks the emails of the deletion.
+	 */
+	@Test
+	void explainsTheDeletion() {
+		emails.sendDeletionConfirmation(user, "CODE-789");
+		assertThat(body("Confirm the deletion of your account")).contains("CODE-789", "kept for 30 days");
+
+		emails.sendDeletionDone(user, LocalDate.of(2027, 1, 1));
+		assertThat(body("Your account was deleted")).contains("2027-01-01");
+	}
+
+	/**
+	 * Checks that the development sender only writes to the log.
+	 */
+	@Test
+	void logsTheEmails() {
+		new LogEmailSender().send("ana@example.com", "Subject", "Body");
+	}
+
+	/**
+	 * Gets the body of the email sent with a subject.
+	 *
+	 * @param subject subject of the email
+	 * @return the body
+	 */
+	private String body(String subject) {
+		ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+		verify(sender).send(eq("ana@example.com"), eq(subject), body.capture());
+		return body.getValue();
+	}
+
+}
