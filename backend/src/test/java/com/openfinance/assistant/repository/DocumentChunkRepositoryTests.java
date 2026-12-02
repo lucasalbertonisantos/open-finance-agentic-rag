@@ -1,0 +1,200 @@
+package com.openfinance.assistant.repository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+
+import com.openfinance.assistant.TestcontainersConfiguration;
+import com.openfinance.assistant.entity.Document;
+import com.openfinance.assistant.entity.DocumentChunk;
+import com.openfinance.assistant.entity.DocumentStatus;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Integration tests of {@link DocumentChunkRepository} with PostgreSQL and pgvector. They
+ * require Docker. Each test is rolled back. The embeddings are simple vectors made by hand,
+ * because these tests check the database, not the model.
+ */
+@Tag("integration")
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class DocumentChunkRepositoryTests {
+
+	@Autowired
+	private DocumentChunkRepository chunks;
+
+	@Autowired
+	private DocumentRepository documents;
+
+	@Autowired
+	private EntityManager entityManager;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	private Document active;
+
+	private Document planned;
+
+	/**
+	 * Uses two registered documents: one active and one still planned.
+	 */
+	@BeforeEach
+	void setUp() {
+		active = documents.findByCode("RES_CONJ_1").orElseThrow();
+		active.setStatus(DocumentStatus.ACTIVE);
+		planned = documents.findByCode("CIRC_4015").orElseThrow();
+	}
+
+	/**
+	 * Checks that a chunk is saved and read back with the same embedding.
+	 */
+	@Test
+	void savesAndReadsTheEmbedding() {
+		float[] embedding = mix(0, 1, 0.6f);
+		chunks.save(chunk(active, 0, embedding));
+		entityManager.flush();
+		entityManager.clear();
+
+		DocumentChunk read = chunks.findByDocumentOrderByPosition(active).getFirst();
+
+		assertThat(read.getEmbedding()).containsExactly(embedding);
+		assertThat(read.getSection()).isEqualTo("Art. 1º");
+		assertThat(read.getCreatedAt()).isNotNull();
+	}
+
+	/**
+	 * Checks that the database rejects an embedding of another size.
+	 */
+	@Test
+	void rejectsAnEmbeddingOfAnotherSize() {
+		chunks.save(chunk(active, 0, new float[] { 1, 0, 0 }));
+
+		assertThatThrownBy(() -> entityManager.flush()).isInstanceOfAny(DataAccessException.class,
+				jakarta.persistence.PersistenceException.class);
+	}
+
+	/**
+	 * Checks that two chunks cannot have the same position in a document.
+	 */
+	@Test
+	void rejectsARepeatedPosition() {
+		chunks.save(chunk(active, 0, unit(0)));
+		chunks.save(chunk(active, 0, unit(1)));
+
+		assertThatThrownBy(() -> chunks.flush()).isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	/**
+	 * Checks that the chunks of a document are read in document order.
+	 */
+	@Test
+	void readsTheChunksInDocumentOrder() {
+		chunks.save(chunk(active, 2, unit(2)));
+		chunks.save(chunk(active, 0, unit(0)));
+		chunks.save(chunk(active, 1, unit(1)));
+
+		assertThat(chunks.findByDocumentOrderByPosition(active)).extracting(DocumentChunk::getPosition)
+			.containsExactly(0, 1, 2);
+	}
+
+	/**
+	 * Checks that deleting the chunks of a document keeps the chunks of the others.
+	 */
+	@Test
+	void deletesOnlyTheChunksOfOneDocument() {
+		chunks.save(chunk(active, 0, unit(0)));
+		chunks.save(chunk(active, 1, unit(1)));
+		chunks.save(chunk(planned, 0, unit(2)));
+
+		int deleted = chunks.deleteByDocument(active);
+
+		assertThat(deleted).isEqualTo(2);
+		assertThat(chunks.findAll()).extracting(chunk -> chunk.getDocument().getCode()).containsExactly("CIRC_4015");
+	}
+
+	/**
+	 * Checks that deleting a document deletes its chunks in the database.
+	 */
+	@Test
+	void deletesTheChunksWithTheirDocument() {
+		chunks.saveAndFlush(chunk(planned, 0, unit(0)));
+		entityManager.clear();
+
+		jdbc.update("DELETE FROM document WHERE code = 'CIRC_4015'");
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM document_chunk", Integer.class)).isZero();
+	}
+
+	/**
+	 * Checks that the search returns the closest chunks first and ignores documents that are
+	 * not active.
+	 */
+	@Test
+	void findsTheClosestChunksOfActiveDocuments() {
+		chunks.save(chunk(active, 0, unit(1)));
+		chunks.save(chunk(active, 1, mix(0, 1, 0.8f)));
+		chunks.save(chunk(active, 2, unit(0)));
+		chunks.save(chunk(planned, 0, unit(0)));
+		chunks.flush();
+
+		List<DocumentChunk> nearest = chunks.findNearest(unit(0), 2);
+
+		assertThat(nearest).extracting(DocumentChunk::getPosition).containsExactly(2, 1);
+		assertThat(nearest).extracting(chunk -> chunk.getDocument().getCode()).containsOnly("RES_CONJ_1");
+	}
+
+	/**
+	 * Creates a chunk with a fixed text.
+	 *
+	 * @param document document of the chunk
+	 * @param position order of the chunk
+	 * @param embedding embedding of the chunk
+	 * @return the chunk
+	 */
+	private DocumentChunk chunk(Document document, int position, float[] embedding) {
+		return new DocumentChunk(document, position, "Art. 1º", "O cliente deve dar consentimento.", 12, embedding);
+	}
+
+	/**
+	 * Creates a vector of length 1 that points to one dimension.
+	 *
+	 * @param dimension dimension with the value 1
+	 * @return the vector
+	 */
+	private float[] unit(int dimension) {
+		float[] vector = new float[DocumentChunk.EMBEDDING_DIMENSIONS];
+		vector[dimension] = 1;
+		return vector;
+	}
+
+	/**
+	 * Creates a vector of length 1 between two dimensions.
+	 *
+	 * @param first first dimension
+	 * @param second second dimension
+	 * @param weight value of the first dimension, from 0 to 1
+	 * @return the vector
+	 */
+	private float[] mix(int first, int second, float weight) {
+		float[] vector = new float[DocumentChunk.EMBEDDING_DIMENSIONS];
+		vector[first] = weight;
+		vector[second] = (float) Math.sqrt(1 - weight * weight);
+		return vector;
+	}
+
+}
