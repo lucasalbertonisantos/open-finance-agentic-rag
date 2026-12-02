@@ -1,7 +1,8 @@
 package com.openfinance.assistant.service.document;
 
-import com.openfinance.assistant.service.BcbHtmlTextExtractorService;
 import com.openfinance.assistant.service.BcbManualChunkerService;
+import com.openfinance.assistant.service.RevokedWordingRemoverService;
+import com.openfinance.assistant.utils.extractor.BcbHtmlTextExtractorUtils;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,10 +19,12 @@ public class ManualCustomerExperienceDocumentProcessor extends BcbManualDocument
 	 * Creates the processor.
 	 *
 	 * @param extractor extractor of the HTML of the regulation search
+	 * @param revokedWordingRemover remover of revoked wording
 	 * @param chunker chunker of manuals
 	 */
-	public ManualCustomerExperienceDocumentProcessor(BcbHtmlTextExtractorService extractor, BcbManualChunkerService chunker) {
-		super(extractor, chunker);
+	public ManualCustomerExperienceDocumentProcessor(BcbHtmlTextExtractorUtils extractor,
+			RevokedWordingRemoverService revokedWordingRemover, BcbManualChunkerService chunker) {
+		super(extractor, revokedWordingRemover, chunker);
 	}
 
 	/**

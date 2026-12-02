@@ -1,4 +1,4 @@
-package com.openfinance.assistant.service;
+package com.openfinance.assistant.utils.extractor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -7,13 +7,13 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@link PageHeaderFooterRemoverService}.
+ * Unit tests for {@link PageHeaderFooterRemoverUtils}.
  */
-class PageHeaderFooterRemoverServiceTest {
+class PageHeaderFooterRemoverUtilsTest {
 
 	private static final String FOOTER_START = "Sample regulation Página ";
 
-	private final PageHeaderFooterRemoverService remover = new PageHeaderFooterRemoverService();
+	private final PageHeaderFooterRemoverUtils remover = new PageHeaderFooterRemoverUtils();
 
 	/**
 	 * Checks that a page break in the middle of a sentence leaves only the sentence.

@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import com.openfinance.assistant.model.Chunk;
-import com.openfinance.assistant.service.BcbHtmlTextExtractorService;
 import com.openfinance.assistant.service.BcbManualChunkerService;
+import com.openfinance.assistant.service.RevokedWordingRemoverService;
 import com.openfinance.assistant.service.SampleDocument;
+import com.openfinance.assistant.utils.extractor.BcbHtmlTextExtractorUtils;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -20,7 +21,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class ManualDocumentProcessorsTest {
 
-	private static final BcbHtmlTextExtractorService EXTRACTOR = new BcbHtmlTextExtractorService();
+	private static final BcbHtmlTextExtractorUtils EXTRACTOR = new BcbHtmlTextExtractorUtils();
+
+	private static final RevokedWordingRemoverService REMOVER = new RevokedWordingRemoverService();
 
 	private static final BcbManualChunkerService CHUNKER = new BcbManualChunkerService();
 
@@ -31,15 +34,15 @@ class ManualDocumentProcessorsTest {
 	 */
 	static Stream<Arguments> manuals() {
 		return Stream.of(
-				Arguments.of(new ManualApisDocumentProcessor(EXTRACTOR, CHUNKER), SampleDocument.MANUAL_APIS,
+				Arguments.of(new ManualApisDocumentProcessor(EXTRACTOR, REMOVER, CHUNKER), SampleDocument.MANUAL_APIS,
 						"MANUAL_APIS", "Manual de APIs do Open Finance (IN BCB nº 615/2025)",
 						labels("1", "2", "3", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "4", "4.1", "4.2",
 								"4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "5", "5.1", "5.1.1", "5.1.2", "5.2", "5.3",
 								"5.3.1", "5.3.2", "5.3.3", "5.4", "5.4.1", "5.4.2", "5.5", "6")),
-				Arguments.of(new ManualSecurityDocumentProcessor(EXTRACTOR, CHUNKER), SampleDocument.MANUAL_SECURITY,
+				Arguments.of(new ManualSecurityDocumentProcessor(EXTRACTOR, REMOVER, CHUNKER), SampleDocument.MANUAL_SECURITY,
 						"MANUAL_SECURITY", "Manual de Segurança do Open Finance (IN BCB nº 720/2026)",
 						labels(securityManualItems())),
-				Arguments.of(new ManualScopeDocumentProcessor(EXTRACTOR, CHUNKER), SampleDocument.MANUAL_SCOPE,
+				Arguments.of(new ManualScopeDocumentProcessor(EXTRACTOR, REMOVER, CHUNKER), SampleDocument.MANUAL_SCOPE,
 						"MANUAL_SCOPE",
 						"Manual de Escopo de Dados e Serviços do Open Finance (IN BCB nº 759/2026)",
 						labels("1", "2", "2.1", "2.2", "2.3", "2.4", "2.4.1", "2.4.2", "2.5", "2.5.1", "2.5.2", "2.5.3",
@@ -47,7 +50,7 @@ class ManualDocumentProcessorsTest {
 								"3.6", "3.6.1", "3.6.1.1", "3.6.1.2", "3.6.2", "3.7", "4.1", "4.2", "5.1", "5.2", "5.3",
 								"5.4", "5.4.1", "5.4.2", "5.4.3", "5.4.4", "5.4.5", "5.5", "6", "6.1", "6.1.1", "6.1.2",
 								"6.1.3", "6.2", "7", "8", "8.1")),
-				Arguments.of(new ManualCustomerExperienceDocumentProcessor(EXTRACTOR, CHUNKER),
+				Arguments.of(new ManualCustomerExperienceDocumentProcessor(EXTRACTOR, REMOVER, CHUNKER),
 						SampleDocument.MANUAL_CUSTOMER_EXPERIENCE, "MANUAL_CX",
 						"Manual de Experiência do Cliente no Open Finance (IN BCB nº 760/2026)",
 						labels("1", "2", "3", "3.1", "3.2", "3.3", "3.4", "4", "4.1", "4.1.1", "4.1.2", "4.1.3",
@@ -72,6 +75,25 @@ class ManualDocumentProcessorsTest {
 
 		assertThat(processor.code()).isEqualTo(code);
 		assertThat(chunks).extracting(Chunk::document).containsOnly(name);
+	}
+
+	/**
+	 * Checks that the extracted text matches the reference extracted by another tool (the
+	 * HTML parser of Python), line by line.
+	 *
+	 * @param processor processor of the manual
+	 * @param sample real manual
+	 * @param code expected code
+	 * @param name expected document name
+	 * @param labels expected chunk labels
+	 */
+	@ParameterizedTest(name = "{2}")
+	@MethodSource("manuals")
+	void extractsTheTextOfTheReference(BcbManualDocumentProcessor processor, SampleDocument sample, String code,
+			String name, List<String> labels) {
+		String text = processor.extractText(sample.json());
+
+		assertThat(text.lines()).containsExactlyElementsOf(sample.text().lines().toList());
 	}
 
 	/**

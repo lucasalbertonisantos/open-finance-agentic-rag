@@ -1,16 +1,16 @@
-package com.openfinance.assistant.service;
+package com.openfinance.assistant.utils.extractor;
 
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 /**
  * Removes the header and footer lines that a PDF prints on each page, which are not part of
  * the document. Each document informs its own header and footer.
  */
-@Service
-public class PageHeaderFooterRemoverService {
+@Component
+public class PageHeaderFooterRemoverUtils {
 
 	/**
 	 * Removes the page headers and footers from a text.

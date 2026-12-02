@@ -7,8 +7,9 @@ import java.util.stream.Collectors;
 
 import com.openfinance.assistant.model.Chunk;
 import com.openfinance.assistant.service.ArticleChunkerService;
-import com.openfinance.assistant.service.BcbHtmlTextExtractorService;
+import com.openfinance.assistant.service.RevokedWordingRemoverService;
 import com.openfinance.assistant.service.SampleDocument;
+import com.openfinance.assistant.utils.extractor.BcbHtmlTextExtractorUtils;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -19,7 +20,7 @@ class BcbRes32DocumentProcessorTest {
 	private static final SampleDocument SAMPLE = SampleDocument.BCB_RESOLUTION_32;
 
 	private final BcbRes32DocumentProcessor processor = new BcbRes32DocumentProcessor(
-			new BcbHtmlTextExtractorService(), new ArticleChunkerService());
+			new BcbHtmlTextExtractorUtils(), new RevokedWordingRemoverService(), new ArticleChunkerService());
 
 	/**
 	 * Checks that the code matches the one registered in the document table.
@@ -27,6 +28,17 @@ class BcbRes32DocumentProcessorTest {
 	@Test
 	void hasTheCodeRegisteredInTheDocumentTable() {
 		assertThat(processor.code()).isEqualTo("RES_BCB_32");
+	}
+
+	/**
+	 * Checks that the extracted text matches the reference extracted by another tool (the
+	 * HTML parser of Python, without struck-through text), line by line.
+	 */
+	@Test
+	void extractsTheTextOfTheReference() {
+		String text = processor.extractText(SAMPLE.json());
+
+		assertThat(text.lines()).containsExactlyElementsOf(SAMPLE.text().lines().toList());
 	}
 
 	/**

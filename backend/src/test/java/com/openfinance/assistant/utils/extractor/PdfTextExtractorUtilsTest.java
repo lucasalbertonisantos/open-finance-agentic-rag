@@ -1,4 +1,4 @@
-package com.openfinance.assistant.service;
+package com.openfinance.assistant.utils.extractor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,20 +10,21 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.openfinance.assistant.service.SampleDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Unit tests for {@link PdfTextExtractorService}, with the PDFs of real regulations.
+ * Unit tests for {@link PdfTextExtractorUtils}, with the PDFs of real regulations.
  */
-class PdfTextExtractorServiceTest {
+class PdfTextExtractorUtilsTest {
 
 	private static final String PAGE_LABEL = "Interno";
 
 	private static final String PAGE_FOOTER = "Resolução Conjunta nº 1, de 4 de maio de 2020";
 
-	private final PdfTextExtractorService extractor = new PdfTextExtractorService();
+	private final PdfTextExtractorUtils extractor = new PdfTextExtractorUtils();
 
 	/**
 	 * Lists the regulations used by the parameterized tests.

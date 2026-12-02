@@ -1,4 +1,4 @@
-package com.openfinance.assistant.service;
+package com.openfinance.assistant.utils.extractor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,23 +10,20 @@ import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 import org.jsoup.select.NodeTraversor;
 import org.jsoup.select.NodeVisitor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Extracts the text of regulations returned as HTML by the Banco Central do Brasil website,
- * inside the JSON of its regulation search.
+ * Reads regulations returned by the Banco Central do Brasil website, which come as HTML inside
+ * the JSON of its regulation search.
  *
  * <p>
- * Struck-through text is removed, because it is the revoked wording of amended provisions.
- * The page title is removed too. Each paragraph becomes one line.
+ * The work is split in two steps, so that rules about the content, such as removing revoked
+ * wording, can be applied to the HTML before it becomes text.
  */
-@Service
-public class BcbHtmlTextExtractorService {
-
-	/** Tags of struck-through text, used for revoked wording. */
-	private static final String STRUCK_THROUGH = "s, strike, del";
+@Component
+public class BcbHtmlTextExtractorUtils {
 
 	/** Tags whose text is not part of the regulation, such as the page title. */
 	private static final String NOT_CONTENT = "title, style, script";
@@ -42,29 +39,13 @@ public class BcbHtmlTextExtractorService {
 	private final JsonMapper json = JsonMapper.builder().build();
 
 	/**
-	 * Extracts the current text of a regulation.
-	 *
-	 * @param content JSON returned by the regulation search of the Banco Central do Brasil
-	 * @return the text, one paragraph per line, without revoked wording
-	 * @throws IllegalArgumentException if the content is not that JSON or has no text
-	 */
-	public String extract(byte[] content) {
-		org.jsoup.nodes.Document html = Jsoup.parse(htmlOf(content));
-		html.select(STRUCK_THROUGH).remove();
-		html.select(NOT_CONTENT).remove();
-		List<String> lines = new ArrayList<>();
-		NodeTraversor.traverse(new LineCollector(lines), html.body());
-		return String.join("\n", lines);
-	}
-
-	/**
 	 * Reads the HTML of the regulation from the JSON.
 	 *
-	 * @param content JSON returned by the regulation search
+	 * @param content JSON returned by the regulation search of the Banco Central do Brasil
 	 * @return the HTML of the regulation
 	 * @throws IllegalArgumentException if the content is not that JSON or has no text
 	 */
-	private String htmlOf(byte[] content) {
+	public String htmlOf(byte[] content) {
 		String html;
 		try {
 			html = json.readTree(content).path("conteudo").path(0).path("Texto").asString("");
@@ -76,6 +57,21 @@ public class BcbHtmlTextExtractorService {
 			throw new IllegalArgumentException("The JSON has no regulation text");
 		}
 		return html;
+	}
+
+	/**
+	 * Converts the HTML of a regulation into text. The page title, styles and scripts are
+	 * removed, and each paragraph becomes one line.
+	 *
+	 * @param html HTML of the regulation
+	 * @return the text, one paragraph per line
+	 */
+	public String toText(String html) {
+		org.jsoup.nodes.Document document = Jsoup.parse(html);
+		document.select(NOT_CONTENT).remove();
+		List<String> lines = new ArrayList<>();
+		NodeTraversor.traverse(new LineCollector(lines), document.body());
+		return String.join("\n", lines);
 	}
 
 	/**

@@ -1,4 +1,4 @@
-package com.openfinance.assistant.service;
+package com.openfinance.assistant.utils.extractor;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -6,13 +6,13 @@ import java.io.UncheckedIOException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 /**
  * Extracts the text of PDF documents, keeping the line breaks of the pages.
  */
-@Service
-public class PdfTextExtractorService {
+@Component
+public class PdfTextExtractorUtils {
 
 	/**
 	 * Extracts the text of all pages, in page order.

@@ -7,9 +7,9 @@ import java.util.stream.IntStream;
 
 import com.openfinance.assistant.model.Chunk;
 import com.openfinance.assistant.service.ArticleChunkerService;
-import com.openfinance.assistant.service.PageHeaderFooterRemoverService;
-import com.openfinance.assistant.service.PdfTextExtractorService;
 import com.openfinance.assistant.service.SampleDocument;
+import com.openfinance.assistant.utils.extractor.PageHeaderFooterRemoverUtils;
+import com.openfinance.assistant.utils.extractor.PdfTextExtractorUtils;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -21,10 +21,10 @@ class Circular4015DocumentProcessorTest {
 
 	private static final int PAGES = 9;
 
-	private final PdfTextExtractorService extractor = new PdfTextExtractorService();
+	private final PdfTextExtractorUtils extractor = new PdfTextExtractorUtils();
 
 	private final Circular4015DocumentProcessor processor = new Circular4015DocumentProcessor(extractor,
-			new PageHeaderFooterRemoverService(), new ArticleChunkerService());
+			new PageHeaderFooterRemoverUtils(), new ArticleChunkerService());
 
 	/**
 	 * Checks that the code matches the one registered in the document table.

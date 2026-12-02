@@ -4,8 +4,9 @@ import java.util.List;
 
 import com.openfinance.assistant.model.Chunk;
 import com.openfinance.assistant.service.ArticleChunkerService;
-import com.openfinance.assistant.service.BcbHtmlTextExtractorService;
 import com.openfinance.assistant.service.DocumentProcessor;
+import com.openfinance.assistant.service.RevokedWordingRemoverService;
+import com.openfinance.assistant.utils.extractor.BcbHtmlTextExtractorUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +27,9 @@ public class BcbRes32DocumentProcessor implements DocumentProcessor {
 
 	static final String DOCUMENT_NAME = "Resolução BCB nº 32/2020";
 
-	private final BcbHtmlTextExtractorService extractor;
+	private final BcbHtmlTextExtractorUtils extractor;
+
+	private final RevokedWordingRemoverService revokedWordingRemover;
 
 	private final ArticleChunkerService chunker;
 
@@ -48,7 +51,8 @@ public class BcbRes32DocumentProcessor implements DocumentProcessor {
 	 */
 	@Override
 	public String extractText(byte[] content) {
-		return extractor.extract(content);
+		String html = extractor.htmlOf(content);
+		return extractor.toText(revokedWordingRemover.remove(html));
 	}
 
 	/**

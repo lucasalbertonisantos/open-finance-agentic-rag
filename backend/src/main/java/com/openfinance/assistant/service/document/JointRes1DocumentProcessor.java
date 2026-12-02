@@ -6,8 +6,8 @@ import java.util.Set;
 import com.openfinance.assistant.model.Chunk;
 import com.openfinance.assistant.service.ArticleChunkerService;
 import com.openfinance.assistant.service.DocumentProcessor;
-import com.openfinance.assistant.service.PageHeaderFooterRemoverService;
-import com.openfinance.assistant.service.PdfTextExtractorService;
+import com.openfinance.assistant.utils.extractor.PageHeaderFooterRemoverUtils;
+import com.openfinance.assistant.utils.extractor.PdfTextExtractorUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -33,9 +33,9 @@ public class JointRes1DocumentProcessor implements DocumentProcessor {
 	/** Start of the footer printed from page 2 on, followed by the page number. */
 	static final String PAGE_FOOTER_START = "Resolução Conjunta nº 1, de 4 de maio de 2020 Página ";
 
-	private final PdfTextExtractorService extractor;
+	private final PdfTextExtractorUtils extractor;
 
-	private final PageHeaderFooterRemoverService remover;
+	private final PageHeaderFooterRemoverUtils remover;
 
 	private final ArticleChunkerService chunker;
 
