@@ -7,8 +7,9 @@ import java.util.stream.IntStream;
 
 import com.openfinance.assistant.model.Chunk;
 import com.openfinance.assistant.service.ArticleChunkerService;
+import com.openfinance.assistant.service.PageHeaderFooterRemoverService;
 import com.openfinance.assistant.service.PdfTextExtractorService;
-import com.openfinance.assistant.service.SampleRegulation;
+import com.openfinance.assistant.service.SampleDocument;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -16,12 +17,14 @@ import org.junit.jupiter.api.Test;
  */
 class JointRes1DocumentProcessorTest {
 
+	private static final SampleDocument SAMPLE = SampleDocument.JOINT_RESOLUTION_1;
+
 	private static final int PAGES = 34;
 
 	private final PdfTextExtractorService extractor = new PdfTextExtractorService();
 
 	private final JointRes1DocumentProcessor processor = new JointRes1DocumentProcessor(extractor,
-			new ArticleChunkerService());
+			new PageHeaderFooterRemoverService(), new ArticleChunkerService());
 
 	/**
 	 * Checks that the code matches the one registered in the document table.
@@ -37,12 +40,12 @@ class JointRes1DocumentProcessorTest {
 	 */
 	@Test
 	void createsThePreambleAndOneChunkPerArticle() {
-		List<Chunk> chunks = processor.chunk(processor.extractText(SampleRegulation.pdf()));
+		List<Chunk> chunks = processor.chunk(processor.extractText(SAMPLE.pdf()));
 
 		assertThat(chunks).extracting(Chunk::section).first().isEqualTo("Preamble");
 		assertThat(chunks).extracting(Chunk::section)
 			.filteredOn(section -> !section.equals("Preamble"))
-			.containsExactlyElementsOf(SampleRegulation.articles());
+			.containsExactlyElementsOf(SAMPLE.articles());
 		assertThat(chunks).extracting(Chunk::document).containsOnly("Resolução Conjunta nº 1/2020");
 	}
 
@@ -51,7 +54,7 @@ class JointRes1DocumentProcessorTest {
 	 */
 	@Test
 	void keepsNoPageHeaderOrFooterInTheChunks() {
-		List<String> lines = processor.chunk(processor.extractText(SampleRegulation.pdf()))
+		List<String> lines = processor.chunk(processor.extractText(SAMPLE.pdf()))
 			.stream()
 			.flatMap(chunk -> chunk.text().lines())
 			.map(String::strip)
@@ -66,9 +69,9 @@ class JointRes1DocumentProcessorTest {
 	 */
 	@Test
 	void removesOnlyThePageHeadersAndFooters() {
-		String extracted = extractor.extract(SampleRegulation.pdf());
+		String extracted = extractor.extract(SAMPLE.pdf());
 
-		String cleaned = processor.removePageHeaderAndFooter(extracted);
+		String cleaned = processor.extractText(SAMPLE.pdf());
 
 		List<String> footers = IntStream.rangeClosed(2, PAGES)
 			.mapToObj(page -> "Resolução Conjunta nº 1, de 4 de maio de 2020 Página " + page + " de " + PAGES)

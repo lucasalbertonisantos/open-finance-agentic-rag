@@ -8,11 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Unit tests for {@link PdfTextExtractorService}, with the PDF of a real regulation.
+ * Unit tests for {@link PdfTextExtractorService}, with the PDFs of real regulations.
  */
 class PdfTextExtractorServiceTest {
 
@@ -23,23 +26,38 @@ class PdfTextExtractorServiceTest {
 	private final PdfTextExtractorService extractor = new PdfTextExtractorService();
 
 	/**
-	 * Checks that all articles are extracted once, in order, each at the start of a line.
+	 * Lists the regulations used by the parameterized tests.
+	 *
+	 * @return the sample regulations
 	 */
-	@Test
-	void extractsEveryArticleAtTheStartOfALine() {
-		String text = extractor.extract(SampleRegulation.pdf());
+	static Stream<SampleDocument> samples() {
+		return Stream.of(SampleDocument.JOINT_RESOLUTION_1, SampleDocument.CIRCULAR_4015);
+	}
 
-		assertThat(articleLabels(text)).containsExactlyElementsOf(SampleRegulation.articles());
+	/**
+	 * Checks that all articles are extracted once, in order, each at the start of a line.
+	 *
+	 * @param sample regulation to extract
+	 */
+	@ParameterizedTest
+	@MethodSource("samples")
+	void extractsEveryArticleAtTheStartOfALine(SampleDocument sample) {
+		String text = extractor.extract(sample.pdf());
+
+		assertThat(articleLabels(text)).containsExactlyElementsOf(sample.articles());
 	}
 
 	/**
 	 * Checks that every character is extracted, by counting them in the reference text.
+	 *
+	 * @param sample regulation to extract
 	 */
-	@Test
-	void losesNoCharacter() {
-		String text = extractor.extract(SampleRegulation.pdf());
+	@ParameterizedTest
+	@MethodSource("samples")
+	void losesNoCharacter(SampleDocument sample) {
+		String text = extractor.extract(sample.pdf());
 
-		assertThat(characterCounts(text)).isEqualTo(characterCounts(SampleRegulation.text()));
+		assertThat(characterCounts(text)).isEqualTo(characterCounts(sample.text()));
 	}
 
 	/**
@@ -48,9 +66,9 @@ class PdfTextExtractorServiceTest {
 	 */
 	@Test
 	void keepsTheReadingOrder() {
-		String text = extractor.extract(SampleRegulation.pdf());
+		String text = extractor.extract(SampleDocument.JOINT_RESOLUTION_1.pdf());
 
-		assertThat(bodyWithoutSpaces(text)).isEqualTo(bodyWithoutSpaces(SampleRegulation.text()));
+		assertThat(bodyWithoutSpaces(text)).isEqualTo(bodyWithoutSpaces(SampleDocument.JOINT_RESOLUTION_1.text()));
 	}
 
 	/**

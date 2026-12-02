@@ -104,12 +104,12 @@ class ArticleChunkerServiceTest {
 	 */
 	@Test
 	void findsEveryArticleOfARealRegulation() {
-		var chunks = chunker.chunk(DOCUMENT, SampleRegulation.text());
+		var chunks = chunker.chunk(DOCUMENT, SampleDocument.JOINT_RESOLUTION_1.text());
 
 		assertThat(chunks).first().extracting(Chunk::section).isEqualTo("Preamble");
 		assertThat(chunks).extracting(Chunk::section)
 			.filteredOn(section -> !section.equals("Preamble"))
-			.containsExactlyElementsOf(SampleRegulation.articles());
+			.containsExactlyElementsOf(SampleDocument.JOINT_RESOLUTION_1.articles());
 	}
 
 	/**
@@ -118,12 +118,12 @@ class ArticleChunkerServiceTest {
 	 */
 	@Test
 	void losesNoTextOfARealRegulation() {
-		var chunks = chunker.chunk(DOCUMENT, SampleRegulation.text());
+		var chunks = chunker.chunk(DOCUMENT, SampleDocument.JOINT_RESOLUTION_1.text());
 
 		String joined = chunks.stream()
 			.map(chunk -> chunk.section().equals("Preamble") ? chunk.text() : chunk.section() + chunk.text())
 			.collect(Collectors.joining());
-		assertThat(withoutSpacesAndDots(joined)).isEqualTo(withoutSpacesAndDots(SampleRegulation.text()));
+		assertThat(withoutSpacesAndDots(joined)).isEqualTo(withoutSpacesAndDots(SampleDocument.JOINT_RESOLUTION_1.text()));
 	}
 
 	/**

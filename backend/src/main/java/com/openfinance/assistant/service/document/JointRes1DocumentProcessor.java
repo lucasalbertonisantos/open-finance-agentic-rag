@@ -1,11 +1,12 @@
 package com.openfinance.assistant.service.document;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 import com.openfinance.assistant.model.Chunk;
 import com.openfinance.assistant.service.ArticleChunkerService;
 import com.openfinance.assistant.service.DocumentProcessor;
+import com.openfinance.assistant.service.PageHeaderFooterRemoverService;
 import com.openfinance.assistant.service.PdfTextExtractorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,8 @@ public class JointRes1DocumentProcessor implements DocumentProcessor {
 
 	private final PdfTextExtractorService extractor;
 
+	private final PageHeaderFooterRemoverService remover;
+
 	private final ArticleChunkerService chunker;
 
 	/**
@@ -54,7 +57,7 @@ public class JointRes1DocumentProcessor implements DocumentProcessor {
 	 */
 	@Override
 	public String extractText(byte[] content) {
-		return removePageHeaderAndFooter(extractor.extract(content));
+		return remover.remove(extractor.extract(content), Set.of(PAGE_HEADER), PAGE_FOOTER_START);
 	}
 
 	/**
@@ -66,27 +69,6 @@ public class JointRes1DocumentProcessor implements DocumentProcessor {
 	@Override
 	public List<Chunk> chunk(String text) {
 		return chunker.chunk(DOCUMENT_NAME, text);
-	}
-
-	/**
-	 * Removes the lines printed on each page that are not part of the regulation.
-	 *
-	 * @param text text extracted from the PDF
-	 * @return the text without page headers and footers
-	 */
-	String removePageHeaderAndFooter(String text) {
-		return text.lines().filter(line -> !isPageHeaderOrFooter(line)).collect(Collectors.joining("\n"));
-	}
-
-	/**
-	 * Checks whether a line is the page header or a page footer.
-	 *
-	 * @param line line of the text
-	 * @return {@code true} if the line is printed on each page
-	 */
-	private boolean isPageHeaderOrFooter(String line) {
-		String stripped = line.strip();
-		return stripped.equals(PAGE_HEADER) || stripped.startsWith(PAGE_FOOTER_START);
 	}
 
 }
