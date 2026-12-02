@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -78,25 +77,28 @@ class DocumentChunkRepositoryTests {
 	}
 
 	/**
-	 * Checks that the database rejects an embedding of another size.
+	 * Checks that the database rejects an embedding of another size. The insert happens on
+	 * save, because the database generates the id.
 	 */
 	@Test
 	void rejectsAnEmbeddingOfAnotherSize() {
-		chunks.save(chunk(active, 0, new float[] { 1, 0, 0 }));
+		DocumentChunk chunk = chunk(active, 0, new float[] { 1, 0, 0 });
 
-		assertThatThrownBy(() -> entityManager.flush()).isInstanceOfAny(DataAccessException.class,
-				jakarta.persistence.PersistenceException.class);
+		assertThatThrownBy(() -> chunks.save(chunk)).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("expected 384 dimensions");
 	}
 
 	/**
-	 * Checks that two chunks cannot have the same position in a document.
+	 * Checks that two chunks cannot have the same position in a document. The insert happens
+	 * on save, because the database generates the id.
 	 */
 	@Test
 	void rejectsARepeatedPosition() {
 		chunks.save(chunk(active, 0, unit(0)));
-		chunks.save(chunk(active, 0, unit(1)));
+		DocumentChunk repeated = chunk(active, 0, unit(1));
 
-		assertThatThrownBy(() -> chunks.flush()).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> chunks.save(repeated)).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("document_chunk_position_unique");
 	}
 
 	/**
