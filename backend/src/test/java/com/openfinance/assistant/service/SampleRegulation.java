@@ -11,7 +11,7 @@ import java.util.Map;
  * Real regulation used in tests: Resolução Conjunta nº 1/2020, version 10, published by
  * Banco Central do Brasil.
  */
-final class SampleRegulation {
+public final class SampleRegulation {
 
 	private static final String PATH = "/documents/resolucao-conjunta-1-2020-v10";
 
@@ -30,7 +30,7 @@ final class SampleRegulation {
 	 *
 	 * @return the content of the PDF file
 	 */
-	static byte[] pdf() {
+	public static byte[] pdf() {
 		return read(".pdf");
 	}
 
@@ -39,7 +39,7 @@ final class SampleRegulation {
 	 *
 	 * @return the text of the regulation
 	 */
-	static String text() {
+	public static String text() {
 		return new String(read(".txt"), StandardCharsets.UTF_8);
 	}
 
@@ -48,7 +48,7 @@ final class SampleRegulation {
 	 *
 	 * @return the labels, such as {@code Art. 1º} and {@code Art. 22-A}
 	 */
-	static List<String> articles() {
+	public static List<String> articles() {
 		List<String> articles = new ArrayList<>();
 		for (int number = 1; number <= LAST_ARTICLE; number++) {
 			articles.add("Art. " + number + (number < 10 ? "º" : ""));
