@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link ChunkSplitterService}. The token counter is replaced by one that
- * counts words, so the rules can be checked with small numbers.
+ * counts words, so the rules can be checked with small numbers. It ignores the first line of
+ * the embedded text, the context line, so the numbers refer only to the text of the chunk;
+ * the limit with the context line is checked with the real tokenizer in
+ * {@code ChunkSplitterServiceDocumentsTest}.
  */
 class ChunkSplitterServiceTest {
 
@@ -27,11 +30,12 @@ class ChunkSplitterServiceTest {
 	private final ChunkSplitterService splitter = new ChunkSplitterService(counter, MAX_TOKENS);
 
 	/**
-	 * Makes the counter return the number of words of the text.
+	 * Makes the counter return the number of words of the text after its context line.
 	 */
 	@BeforeEach
 	void countWords() {
-		when(counter.count(anyString())).thenAnswer(invocation -> wordCount(invocation.getArgument(0)));
+		when(counter.count(anyString()))
+			.thenAnswer(invocation -> wordCount(afterFirstLine(invocation.getArgument(0))));
 	}
 
 	/**
@@ -106,6 +110,17 @@ class ChunkSplitterServiceTest {
 
 		assertThat(chunks).extracting(Chunk::section)
 			.containsExactly("Art. 1º", "Art. 2º (part 1 of 2)", "Art. 2º (part 2 of 2)", "Art. 1º");
+	}
+
+	/**
+	 * Removes the first line of a text, which is the context line of the embedded text.
+	 *
+	 * @param text embedded text
+	 * @return the text after the first line
+	 */
+	private static String afterFirstLine(String text) {
+		int lineBreak = text.indexOf('\n');
+		return lineBreak < 0 ? "" : text.substring(lineBreak + 1);
 	}
 
 	/**

@@ -77,7 +77,8 @@ class ChunkSplitterServiceDocumentsTest {
 	}
 
 	/**
-	 * Checks that no chunk is longer than the limit after the split.
+	 * Checks that no embedded text, with its context line, is longer than the limit after
+	 * the split.
 	 *
 	 * @param code code of the document
 	 * @param chunks chunks produced by the implementation of the document
@@ -87,7 +88,7 @@ class ChunkSplitterServiceDocumentsTest {
 	void fitsTheLimit(String code, List<Chunk> chunks) {
 		List<Chunk> split = SPLITTER.split(chunks);
 
-		assertThat(split).allSatisfy(chunk -> assertThat(COUNTER.count(chunk.text()))
+		assertThat(split).allSatisfy(chunk -> assertThat(COUNTER.count(chunk.embeddingText()))
 			.as(chunk.section())
 			.isLessThanOrEqualTo(MAX_TOKENS));
 	}

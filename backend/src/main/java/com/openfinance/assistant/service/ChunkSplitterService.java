@@ -19,9 +19,16 @@ import org.springframework.stereotype.Service;
  * gives its context (a section title, an operation or the main rule of an article), is
  * repeated at the start of each part, unless it is too long. Each part is labeled, such as
  * {@code Art. 38 (part 2 of 4)}.
+ *
+ * <p>
+ * The limit applies to the whole text given to the embedding model, with the document and
+ * the label on its first line (see {@link Chunk#embeddingText()}).
  */
 @Service
 public class ChunkSplitterService {
+
+	/** Longest label suffix of a part, reserved when counting the tokens of each part. */
+	private static final String LONGEST_PART_SUFFIX = " (part 999 of 999)";
 
 	private final TokenCounterUtils counter;
 
@@ -59,17 +66,18 @@ public class ChunkSplitterService {
 	 * @return the chunk itself if it fits, or its parts
 	 */
 	public List<Chunk> split(Chunk chunk) {
-		if (counter.count(chunk.text()) <= maxTokens) {
+		if (counter.count(chunk.embeddingText()) <= maxTokens) {
 			return List.of(chunk);
 		}
+		String context = Chunk.context(chunk.document(), chunk.section() + LONGEST_PART_SUFFIX);
 		List<String> lines = chunk.text().lines().toList();
 		String header = lines.getFirst();
-		String repeated = counter.count(header) <= maxTokens / 2 ? header : null;
+		String repeated = counter.count(Chunk.embeddingText(context, header)) <= maxTokens / 2 ? header : null;
 		List<Unit> units = new ArrayList<>();
 		for (String line : lines) {
-			units.addAll(unitsOf(line, repeated));
+			units.addAll(unitsOf(line, repeated, context));
 		}
-		List<String> parts = pack(units, repeated);
+		List<String> parts = pack(units, repeated, context);
 		List<Chunk> result = new ArrayList<>();
 		for (int i = 0; i < parts.size(); i++) {
 			String label = chunk.section() + " (part " + (i + 1) + " of " + parts.size() + ")";
@@ -84,19 +92,20 @@ public class ChunkSplitterService {
 	 *
 	 * @param line line of the chunk
 	 * @param repeated first line repeated in each part, or {@code null}
+	 * @param context first line of the embedded text of a part
 	 * @return the units, the first one starting a new line
 	 */
-	private List<Unit> unitsOf(String line, String repeated) {
-		if (fits(repeated, line)) {
+	private List<Unit> unitsOf(String line, String repeated, String context) {
+		if (fits(context, repeated, line)) {
 			return List.of(new Unit(line, true));
 		}
 		List<Unit> units = new ArrayList<>();
 		for (String sentence : sentences(line)) {
-			if (fits(repeated, sentence)) {
+			if (fits(context, repeated, sentence)) {
 				units.add(new Unit(sentence, false));
 			}
 			else {
-				for (String group : wordGroups(sentence, repeated)) {
+				for (String group : wordGroups(sentence, repeated, context)) {
 					units.add(new Unit(group, false));
 				}
 			}
@@ -111,16 +120,17 @@ public class ChunkSplitterService {
 	 * @param units units of the chunk, in order
 	 * @param repeated first line repeated at the start of each part after the first, or
 	 * {@code null}
+	 * @param context first line of the embedded text of a part
 	 * @return the text of each part
 	 */
-	private List<String> pack(List<Unit> units, String repeated) {
+	private List<String> pack(List<Unit> units, String repeated, String context) {
 		List<String> parts = new ArrayList<>();
 		StringBuilder current = new StringBuilder();
 		for (Unit unit : units) {
 			String candidate = current.isEmpty() ? unit.text()
 					: current + (unit.startsLine() ? "\n" : " ") + unit.text();
 			String prefix = prefixFor(parts, repeated);
-			if (current.isEmpty() || fits(prefix, candidate)) {
+			if (current.isEmpty() || fits(context, prefix, candidate)) {
 				current.setLength(0);
 				current.append(candidate);
 			}
@@ -147,14 +157,16 @@ public class ChunkSplitterService {
 	}
 
 	/**
-	 * Checks whether a text, after the repeated first line, fits the limit.
+	 * Checks whether the embedded text of a part fits the limit: the context line, the
+	 * repeated first line and the text.
 	 *
+	 * @param context first line of the embedded text of a part
 	 * @param prefix first line repeated before the text, or {@code null}
 	 * @param text text of the part
 	 * @return {@code true} if the part has at most the maximum number of tokens
 	 */
-	private boolean fits(String prefix, String text) {
-		return counter.count(withPrefix(prefix, text)) <= maxTokens;
+	private boolean fits(String context, String prefix, String text) {
+		return counter.count(Chunk.embeddingText(context, withPrefix(prefix, text))) <= maxTokens;
 	}
 
 	/**
@@ -193,14 +205,15 @@ public class ChunkSplitterService {
 	 *
 	 * @param sentence sentence to split
 	 * @param repeated first line repeated in each part, or {@code null}
+	 * @param context first line of the embedded text of a part
 	 * @return the groups of words
 	 */
-	private List<String> wordGroups(String sentence, String repeated) {
+	private List<String> wordGroups(String sentence, String repeated, String context) {
 		List<String> groups = new ArrayList<>();
 		StringBuilder current = new StringBuilder();
 		for (String word : words(sentence)) {
 			String candidate = current.isEmpty() ? word : current + " " + word;
-			if (current.isEmpty() || fits(repeated, candidate)) {
+			if (current.isEmpty() || fits(context, repeated, candidate)) {
 				current.setLength(0);
 				current.append(candidate);
 			}

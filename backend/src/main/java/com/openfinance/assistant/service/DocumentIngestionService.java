@@ -124,7 +124,7 @@ public class DocumentIngestionService {
 	 * @return the implementation
 	 * @throws IllegalStateException if there is no implementation for the code
 	 */
-	private DocumentProcessor processorFor(String code) {
+	public DocumentProcessor processorFor(String code) {
 		DocumentProcessor processor = processors.get(code);
 		if (processor == null) {
 			throw new IllegalStateException("No document processor for code " + code);
