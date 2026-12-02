@@ -43,6 +43,7 @@ class DocumentDownloadServiceTest {
 		respond("/not-found", 404, new byte[0]);
 		respond("/gone", 410, new byte[0]);
 		respond("/error", 500, new byte[0]);
+		respond("/not-modified", 304, new byte[0]);
 		respond("/too-large", 200, new byte[(int) MAX_SIZE.toBytes() + 1]);
 		server.start();
 	}
@@ -91,6 +92,15 @@ class DocumentDownloadServiceTest {
 		assertThatThrownBy(() -> downloader.download(url("/error"))).isInstanceOf(DocumentDownloadException.class)
 			.extracting(ex -> ((DocumentDownloadException) ex).isNotFound())
 			.isEqualTo(false);
+	}
+
+	/**
+	 * Checks that a response that is not 2xx, such as 304, is not taken as content.
+	 */
+	@Test
+	void rejectsAResponseThatIsNotSuccessful() {
+		assertThatThrownBy(() -> downloader.download(url("/not-modified"))).isInstanceOf(DocumentDownloadException.class)
+			.hasMessageContaining("304");
 	}
 
 	/**

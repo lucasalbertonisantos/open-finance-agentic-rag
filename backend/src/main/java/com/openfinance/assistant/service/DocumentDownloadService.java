@@ -89,7 +89,7 @@ public class DocumentDownloadService {
 		if (status == 404 || status == 410) {
 			throw new DocumentDownloadException("Source not found (" + status + "): " + url, true, null);
 		}
-		if (status < 200 || status >= 300) {
+		if (status / 100 != 2) {
 			throw new DocumentDownloadException("Source answered " + status + ": " + url, false, null);
 		}
 	}

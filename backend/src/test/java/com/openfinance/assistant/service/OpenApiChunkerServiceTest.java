@@ -218,4 +218,77 @@ class OpenApiChunkerServiceTest {
 				    Scope accounts: Leitura de contas""");
 	}
 
+	/**
+	 * Checks a specification with less common structures: a heading that skips levels, lines
+	 * that only look like headings, a path-level key that is not an operation, operations
+	 * without parameters or responses, content without schema or with repeated schemas,
+	 * arrays, compositions inside properties and no security schemes.
+	 */
+	@Test
+	void handlesLessCommonStructures() {
+		String specification = """
+				info:
+				  title: API Mínima
+				  version: 1.0.0
+				  description: |
+				    ### Nível pulado
+				    Texto.
+				    #hashtag sem espaço
+				    #
+				paths:
+				  /items:
+				    parameters: []
+				    get:
+				      responses:
+				        '200':
+				          description: Lista
+				          content:
+				            application/json: {}
+				            application/jwt:
+				              schema:
+				                $ref: '#/components/schemas/List'
+				            application/xml:
+				              schema:
+				                $ref: '#/components/schemas/List'
+				    post:
+				      description: Sem parâmetros e sem respostas
+				components:
+				  schemas:
+				    List:
+				      type: array
+				      items:
+				        $ref: '#/components/schemas/Item'
+				    Item:
+				      type: object
+				      properties:
+				        tags:
+				          type: array
+				        choice:
+				          oneOf:
+				            - type: string
+				            - type: integer
+				""";
+
+		List<Chunk> chunks = chunker.chunk(DOCUMENT, specification);
+
+		assertThat(chunks).extracting(Chunk::section)
+			.containsExactly("Overview", "Overview: Nível pulado", "GET /items", "POST /items", "Schema: List",
+					"Schema: Item");
+		assertThat(chunks.get(1).text()).isEqualTo("Nível pulado\nTexto.\n#hashtag sem espaço\n#");
+		assertThat(chunks.get(2).text()).isEqualTo("GET /items\nResponses:\n- 200: Lista (schema List)");
+		assertThat(chunks.get(3).text()).isEqualTo("POST /items\nDescription: Sem parâmetros e sem respostas");
+		assertThat(chunks.get(4).text()).isEqualTo("Schema: List\nType: array");
+		assertThat(chunks.get(5).text()).isEqualTo("""
+				Schema: Item
+				Type: object
+				Properties:
+				  - tags (array)
+				  - choice
+				    oneOf:
+				    - inline schema
+				      Type: string
+				    - inline schema
+				      Type: integer""");
+	}
+
 }

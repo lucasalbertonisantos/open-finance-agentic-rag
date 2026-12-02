@@ -43,7 +43,7 @@ This runs unit tests only. Integration tests also require Docker:
 ./mvnw test -Pintegration
 ```
 
-Coverage of the tests that ran, with a minimum of 80% of lines:
+Coverage of the tests that ran, with a minimum of 80% of lines and 85% of branches:
 
 ```
 ./mvnw jacoco:report jacoco:check

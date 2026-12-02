@@ -74,6 +74,34 @@ class ArticleChunkerServiceTest {
 	}
 
 	/**
+	 * Checks that a line starting with {@code Art. } but without a number, such as a sole
+	 * article, does not start a chunk.
+	 */
+	@Test
+	void doesNotSplitWhenArtIsNotFollowedByANumber() {
+		var chunks = chunker.chunk(DOCUMENT, """
+				Art. 1º O cliente deve dar consentimento.
+				Art. único dos anexos.
+				""");
+
+		assertThat(chunks).containsExactly(
+				new Chunk(DOCUMENT, "Art. 1º", "O cliente deve dar consentimento.\nArt. único dos anexos."));
+	}
+
+	/**
+	 * Checks that an article whose text starts on the next line keeps that text.
+	 */
+	@Test
+	void keepsTheTextOfAnArticleThatStartsOnTheNextLine() {
+		var chunks = chunker.chunk(DOCUMENT, """
+				Art. 10
+				O cliente deve dar consentimento.
+				""");
+
+		assertThat(chunks).containsExactly(new Chunk(DOCUMENT, "Art. 10", "O cliente deve dar consentimento."));
+	}
+
+	/**
 	 * Checks that blank text produces no chunks.
 	 *
 	 * @param text blank text to split

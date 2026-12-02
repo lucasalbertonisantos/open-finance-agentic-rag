@@ -106,4 +106,75 @@ class BcbManualChunkerServiceTest {
 		assertThatThrownBy(() -> chunker.chunk(DOCUMENT, text)).isInstanceOf(IllegalArgumentException.class);
 	}
 
+	/**
+	 * Checks that blank lines are ignored and that a text starting at the annex has no chunk
+	 * for the normative instruction. Without a date line, the note starts at its own line.
+	 */
+	@Test
+	void ignoresBlankLinesAndAnEmptyNormativeInstruction() {
+		String text = "\nANEXO\n\n1. Introdução\nTexto.\n\nAssinatura\nNOTA 1/2026-BCB/DENOR\nNota.";
+
+		List<Chunk> chunks = chunker.chunk(DOCUMENT, text);
+
+		assertThat(chunks).extracting(Chunk::section).containsExactly("Annex", "1", "Technical note");
+		assertThat(chunks.getFirst().text()).isEqualTo("ANEXO");
+		assertThat(chunks.get(1).text()).isEqualTo("1. Introdução\nTexto.\nAssinatura");
+		assertThat(chunks.getLast().text()).isEqualTo("NOTA 1/2026-BCB/DENOR\nNota.");
+	}
+
+	/**
+	 * Checks lines that look like section titles but are not: a number without title, a
+	 * number without dot, a list entry with a semicolon and a title longer than the limit.
+	 */
+	@Test
+	void doesNotTakeTheseLinesAsSections() {
+		String longTitle = "2. " + "A".repeat(200);
+		String text = "ANEXO\n1. Introdução\n2. \n2 Sem ponto\n2. Valor do pagamento;\n" + longTitle + "\nNOTA 1/2026";
+
+		List<Chunk> chunks = chunker.chunk(DOCUMENT, text);
+
+		assertThat(chunks).extracting(Chunk::section).containsExactly("Annex", "1", "Technical note");
+		assertThat(chunks.get(1).text())
+			.isEqualTo("1. Introdução\n2. \n2 Sem ponto\n2. Valor do pagamento;\n" + longTitle);
+	}
+
+	/**
+	 * Checks lines that look like items but are not: a number of another section, a number
+	 * with letters, a number with an empty part and a number alone.
+	 */
+	@Test
+	void doesNotTakeTheseLinesAsItems() {
+		String text = "ANEXO\n1. Governança\n1.1 Item válido.\n4.1 Item de outra seção.\n1.a Não é item.\n"
+				+ "1..1 Não é item.\n1.2\nNOTA 1/2026";
+
+		List<Chunk> chunks = chunker.chunk(DOCUMENT, text);
+
+		assertThat(chunks).extracting(Chunk::section).containsExactly("Annex", "1.1", "Technical note");
+		assertThat(chunks.get(1).text()).isEqualTo("1. Governança\n1.1 Item válido.\n4.1 Item de outra seção.\n"
+				+ "1.a Não é item.\n1..1 Não é item.\n1.2");
+	}
+
+	/**
+	 * Checks lines that start with {@code NOTA} but do not start the technical note.
+	 */
+	@Test
+	void doesNotTakeTheseLinesAsTheTechnicalNote() {
+		String text = "ANEXO\n1. Introdução\nNOTA importante sobre o item.\nNOTA \nNOTA 1/2026";
+
+		List<Chunk> chunks = chunker.chunk(DOCUMENT, text);
+
+		assertThat(chunks.get(1).text()).isEqualTo("1. Introdução\nNOTA importante sobre o item.\nNOTA ");
+		assertThat(chunks.getLast().text()).isEqualTo("NOTA 1/2026");
+	}
+
+	/**
+	 * Checks that a technical note before the annex is rejected, because the layout changed.
+	 */
+	@Test
+	void rejectsANoteBeforeTheAnnex() {
+		String text = "NOTA 1/2026-BCB/DENOR\nANEXO\n1. Introdução";
+
+		assertThatThrownBy(() -> chunker.chunk(DOCUMENT, text)).isInstanceOf(IllegalArgumentException.class);
+	}
+
 }

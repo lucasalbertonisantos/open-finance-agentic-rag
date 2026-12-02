@@ -354,7 +354,9 @@ public class OpenApiChunkerService {
 	 */
 	private void describeProperty(String name, Object node, String indent, List<String> lines) {
 		Map<String, Object> property = reader.asMap(node);
-		lines.add(indent + "- " + name + " (" + typeOf(property) + ")" + withDescription(property.get("description"))
+		String type = typeOf(property);
+		String typeText = type.isEmpty() ? "" : " (" + type + ")";
+		lines.add(indent + "- " + name + typeText + withDescription(property.get("description"))
 				+ allowedValues(property));
 		Map<String, Object> items = reader.asMap(property.get("items"));
 		boolean inlineObject = reader.referenceName(property) == null && (property.get("properties") != null

@@ -20,8 +20,9 @@
 		<!-- Integration tests need Docker, so they only run with -Pintegration -->
 		<excludedGroups>integration</excludedGroups>
 		<jacoco.version>0.8.16</jacoco.version>
-		<!-- Minimum share of covered lines; the build fails below it -->
+		<!-- Minimum share of covered lines and branches; the build fails below them -->
 		<jacoco.line.minimum>0.80</jacoco.line.minimum>
+		<jacoco.branch.minimum>0.85</jacoco.branch.minimum>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -129,6 +130,11 @@
 									<counter>LINE</counter>
 									<value>COVEREDRATIO</value>
 									<minimum>${jacoco.line.minimum}</minimum>
+								</limit>
+								<limit>
+									<counter>BRANCH</counter>
+									<value>COVEREDRATIO</value>
+									<minimum>${jacoco.branch.minimum}</minimum>
 								</limit>
 							</limits>
 						</rule>
