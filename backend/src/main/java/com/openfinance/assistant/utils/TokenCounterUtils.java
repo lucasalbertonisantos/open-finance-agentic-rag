@@ -9,6 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
 
+import ai.djl.huggingface.tokenizers.Encoding;
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,7 +17,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 /**
- * Counts tokens the same way as the embedding model, with its own tokenizer.
+ * Counts tokens the same way as the embedding model, with its own tokenizer, and gives the
+ * tokens to the model.
  *
  * <p>
  * The tokenizer file is part of the project. Its SHA-256 is checked when it is loaded, so a
@@ -61,7 +63,18 @@ public class TokenCounterUtils {
 	 * @return the number of tokens
 	 */
 	public int count(String text) {
-		return tokenizer.encode(passagePrefix + " " + text).getIds().length;
+		return encode(passagePrefix + " " + text).getIds().length;
+	}
+
+	/**
+	 * Converts a text into tokens, with the special tokens that mark its start and end. The
+	 * caller adds the prefix the model expects, such as {@code passage:} or {@code query:}.
+	 *
+	 * @param text text to convert, with its prefix
+	 * @return the token ids, the attention mask and the type ids the model receives
+	 */
+	public Encoding encode(String text) {
+		return tokenizer.encode(text);
 	}
 
 	/**
