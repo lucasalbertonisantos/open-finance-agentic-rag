@@ -6,8 +6,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 import com.openfinance.assistant.TestcontainersConfiguration;
+import com.openfinance.assistant.entity.AppUser;
 import com.openfinance.assistant.entity.QueryLimitMonth;
 import com.openfinance.assistant.entity.ReleaseScope;
+import com.openfinance.assistant.entity.UserRole;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,9 @@ class QueryLimitMonthRepositoryTests {
 	@Autowired
 	private QueryLimitMonthRepository limitMonths;
 
+	@Autowired
+	private AppUserRepository users;
+
 	/**
 	 * Checks that a month is marked as notified only once.
 	 */
@@ -51,9 +56,12 @@ class QueryLimitMonthRepositoryTests {
 	 */
 	@Test
 	void notifiesAMonthReleasedBefore() {
+		AppUser admin = new AppUser("admin-release@example.com", "Admin", LocalDate.of(1980, 1, 1));
+		admin.setRole(UserRole.ADMIN);
+		users.saveAndFlush(admin);
 		LocalDate month = LocalDate.of(2027, 1, 1);
 		QueryLimitMonth state = new QueryLimitMonth(month);
-		state.release(ReleaseScope.ADMIN, 1, NOW);
+		state.release(ReleaseScope.ADMIN, admin.getId(), NOW);
 		limitMonths.saveAndFlush(state);
 
 		assertThat(limitMonths.markNotified(month, NOW)).isEqualTo(1);
