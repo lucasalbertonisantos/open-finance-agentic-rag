@@ -1,4 +1,5 @@
-# Production: Caddy (HTTPS) in front of the backend, PostgreSQL with pgvector and a daily backup.
+# Production: Caddy (HTTPS) in front of the backend, PostgreSQL with pgvector and a daily backup,
+# also copied to S3 when configured.
 # Only Caddy is published; the backend and the database stay in the internal network.
 # The values come from .env, next to this file (see .env.example). See docs/deploy.md.
 name: open-finance-agentic-rag
@@ -73,13 +74,16 @@ services:
     logging: *logging
 
   backup:
-    image: pgvector/pgvector:0.8.0-pg17
+    build: ./deploy/backup
     restart: unless-stopped
-    entrypoint: ["sh", "/backup.sh"]
     environment:
       PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      # Optional copy to S3, with a key that can only write to the bucket
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-us-east-1}
     volumes:
-      - ./deploy/backup.sh:/backup.sh:ro
       - ./backups:/backups
     depends_on:
       db:

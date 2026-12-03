@@ -9,7 +9,7 @@ go through the Hostinger mailbox.
 Internet ──443──▶ Caddy ──▶ backend (Spring Boot + embedding model) ──▶ PostgreSQL + pgvector
                                 │                                          ▲
                                 ├──▶ Anthropic API (answers)               │
-                                └──▶ smtp.hostinger.com (emails)     backup (daily pg_dump)
+                                └──▶ smtp.hostinger.com (emails)     backup (daily pg_dump) ──▶ S3
 ```
 
 Prices change; check them on each page before creating anything.
@@ -89,7 +89,26 @@ limits per IP would see its addresses instead of the users'.
 Wait until `dig +short rag.lucasalbertoni.dev` answers the static IP: Caddy needs it to get the
 certificate.
 
-## 7. Settings
+## 7. Backups in S3
+
+The daily backup stays on the server for 7 days. A copy in S3 survives the loss of the server. The
+server gets a key that can only **write** to the bucket: whoever takes it cannot read nor delete the
+backups, and versioning keeps the old copies if one is overwritten.
+
+1. **S3 > Create bucket**, in the region of the server, with a unique name such as
+   `<your-name>-rag-backups`. Keep **Block all public access** on, turn **Bucket Versioning** on
+   and keep the default encryption (SSE-S3).
+2. In the bucket, **Management > Create lifecycle rule** for the whole bucket:
+   - expire current versions of objects after **30 days**;
+   - permanently delete noncurrent versions after **30 days**;
+   - delete expired object delete markers and incomplete multipart uploads after **1 day**.
+3. **IAM > Users > Create user** `rag-backup`, without console access. In the user, **Add
+   permissions > Create inline policy > JSON** and paste `deploy/backup/s3-policy.json`, replacing
+   `BUCKET_NAME` with the bucket name.
+4. In the user, **Security credentials > Create access key**, for an application running outside
+   AWS. It is shown once: put it in `.env` (next step) and nowhere else.
+
+## 8. Settings
 
 ```sh
 cp .env.example .env
@@ -99,9 +118,10 @@ openssl rand -base64 48   # JWT_SECRET
 nano .env
 ```
 
-Fill every value. The secrets live only in this file, on this server.
+Fill every value, including the `BACKUP_` ones from the previous step. The secrets live only in
+this file, on this server.
 
-## 8. Start
+## 9. Start
 
 ```sh
 docker compose -f docker-compose.prod.yml up -d --build
@@ -112,9 +132,12 @@ The first build downloads the dependencies and takes several minutes. Then:
 
 ```sh
 curl https://rag.lucasalbertoni.dev/actuator/health   # {"status":"UP",...}
+docker compose -f docker-compose.prod.yml logs backup  # "Backup copied to s3://..."
 ```
 
-## 9. First test
+The first backup runs right after the start; check that the file is in the bucket, under `daily/`.
+
+## 10. First test
 
 At `https://rag.lucasalbertoni.dev/swagger-ui.html`:
 
@@ -132,14 +155,15 @@ At `https://rag.lucasalbertoni.dev/swagger-ui.html`:
 Then ingest and approve the other documents, one at a time. The daily check updates them at 03:00
 UTC.
 
-## 10. Operation
+## 11. Operation
 
 - **Update**: `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
 - **Logs**: `docker compose -f docker-compose.prod.yml logs -f backend`.
-- **Backups**: one file a day in `backups/`, the last 7 days. They stay on the same server; copy
-  them out from time to time (`scp`) or turn on Lightsail automatic snapshots.
+- **Backups**: one file a day in `backups/` for 7 days, and in S3 under `daily/` for 30 days.
 - **Restore** a backup into an empty database:
   `gunzip -c backups/openfinance-<date>.sql.gz | docker compose -f docker-compose.prod.yml exec -T db psql -U openfinance -d openfinance`.
+  If the server was lost, download the file from the S3 console first (the server key cannot read
+  it).
 - **Anthropic limit**: raise the workspace limit to about US$ 3 once everything works, so the
   service limit of 1500 questions acts before it.
 - **Keys**: give the production API key an expiry and replace it before it ends; the same for the
@@ -151,6 +175,7 @@ UTC.
 - [ ] Budget alert on AWS and spend limit on Anthropic.
 - [ ] Firewall with only 22, 80 and 443; SSH only with keys.
 - [ ] `.env` with `chmod 600`, never committed.
+- [ ] Backup bucket private and versioned; the server key can only write to it.
 - [ ] Deploy key without write access.
 - [ ] DNS record with the Cloudflare proxy off (or Caddy configured to trust Cloudflare).
 - [ ] DNSSEC on at Cloudflare.
