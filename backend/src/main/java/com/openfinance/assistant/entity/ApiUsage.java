@@ -43,6 +43,9 @@ public class ApiUsage {
 	/** Model that answered a question, or {@code null} for the other APIs. */
 	private String model;
 
+	/** Similarity between a question and its closest passage, or {@code null}. */
+	private Double bestSimilarity;
+
 	@Column(updatable = false)
 	private Instant createdAt;
 
@@ -53,13 +56,17 @@ public class ApiUsage {
 	 * @param kind kind of call
 	 * @param ip IP of the call
 	 * @param model model that answered a question, or {@code null}
+	 * @param bestSimilarity similarity between a question and its closest passage, or
+	 *        {@code null}
 	 * @param createdAt time of the call
 	 */
-	public ApiUsage(AppUser user, UsageKind kind, String ip, String model, Instant createdAt) {
+	public ApiUsage(AppUser user, UsageKind kind, String ip, String model, Double bestSimilarity,
+			Instant createdAt) {
 		this.user = user;
 		this.kind = kind;
 		this.ip = ip;
 		this.model = model;
+		this.bestSimilarity = bestSimilarity;
 		this.createdAt = createdAt;
 	}
 

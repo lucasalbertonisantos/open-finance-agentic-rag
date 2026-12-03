@@ -123,7 +123,7 @@ public class UsageLimitService {
 	 */
 	@Transactional
 	public void record(long userId, UsageKind kind, String ip) {
-		save(userId, kind, ip, null);
+		save(userId, kind, ip, null, null);
 	}
 
 	/**
@@ -133,10 +133,11 @@ public class UsageLimitService {
 	 * @param userId id of the user
 	 * @param ip IP of the request
 	 * @param model model that answered
+	 * @param bestSimilarity similarity between the question and its closest passage
 	 */
 	@Transactional
-	public void recordQuery(long userId, String ip, String model) {
-		save(userId, UsageKind.QUERY, ip, model);
+	public void recordQuery(long userId, String ip, String model, Double bestSimilarity) {
+		save(userId, UsageKind.QUERY, ip, model, bestSimilarity);
 	}
 
 	/**
@@ -146,10 +147,12 @@ public class UsageLimitService {
 	 * @param kind kind of call
 	 * @param ip IP of the request
 	 * @param model model that answered, or {@code null}
+	 * @param bestSimilarity similarity between a question and its closest passage, or
+	 *        {@code null}
 	 */
-	private void save(long userId, UsageKind kind, String ip, String model) {
+	private void save(long userId, UsageKind kind, String ip, String model, Double bestSimilarity) {
 		Instant now = clock.instant();
-		usage.save(new ApiUsage(users.getReferenceById(userId), kind, ip, model, now));
+		usage.save(new ApiUsage(users.getReferenceById(userId), kind, ip, model, bestSimilarity, now));
 		if (kind == UsageKind.QUERY) {
 			QueryCapacity capacity = capacity();
 			if (capacity.reached() && limitMonths.markNotified(capacity.period().start(), now) == 1) {

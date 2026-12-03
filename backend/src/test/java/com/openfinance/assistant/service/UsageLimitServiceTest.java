@@ -195,18 +195,20 @@ class UsageLimitServiceTest {
 	}
 
 	/**
-	 * Checks that a question is recorded with the model that answered it.
+	 * Checks that a question is recorded with the model that answered it and the similarity of
+	 * the closest passage.
 	 */
 	@Test
 	void recordsTheModelOfAQuestion() {
 		when(users.getReferenceById(7L)).thenReturn(user);
 
-		service.recordQuery(7, IP, "claude-haiku-5-5");
+		service.recordQuery(7, IP, "claude-haiku-5-5", 0.86);
 
 		ArgumentCaptor<ApiUsage> saved = ArgumentCaptor.forClass(ApiUsage.class);
 		verify(usage).save(saved.capture());
 		assertThat(saved.getValue().getKind()).isEqualTo(UsageKind.QUERY);
 		assertThat(saved.getValue().getModel()).isEqualTo("claude-haiku-5-5");
+		assertThat(saved.getValue().getBestSimilarity()).isEqualTo(0.86);
 	}
 
 	/**

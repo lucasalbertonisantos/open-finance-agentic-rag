@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,6 +25,7 @@ import com.openfinance.assistant.exception.AnswerRefusedException;
 import com.openfinance.assistant.exception.ServiceLimitReachedException;
 import com.openfinance.assistant.model.Answer;
 import com.openfinance.assistant.model.AnswerCitation;
+import com.openfinance.assistant.model.SearchResult;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -48,20 +50,21 @@ class QuestionServiceTest {
 	private final AppUser user = UserFixtures.user(UserStatus.ACTIVE);
 
 	/**
-	 * Checks that an answered question is counted with the model that answered.
+	 * Checks that an answered question is counted with the model that answered and the
+	 * similarity of the closest passage.
 	 */
 	@Test
 	void answersAndCountsTheQuestion() {
 		when(usage.checkQuery(7, IP)).thenReturn(user);
 		when(models.choose(false, null)).thenReturn(OPUS);
-		when(search.search(QUESTION)).thenReturn(List.of(CONSENT));
+		when(search.search(QUESTION)).thenReturn(new SearchResult(List.of(CONSENT), 0.86));
 		Answer answer = new Answer("O prazo deve ser compatível.", OPUS,
 				List.of(new AnswerCitation(CONSENT, "prazo de validade")), false);
 		when(generation.answer(QUESTION, List.of(CONSENT), OPUS)).thenReturn(answer);
 
 		assertThat(service.ask(7, IP, QUESTION, null)).isEqualTo(answer);
 
-		verify(usage).recordQuery(7, IP, OPUS);
+		verify(usage).recordQuery(7, IP, OPUS, 0.86);
 	}
 
 	/**
@@ -72,7 +75,7 @@ class QuestionServiceTest {
 		user.setRole(UserRole.ADMIN);
 		when(usage.checkQuery(7, IP)).thenReturn(user);
 		when(models.choose(true, HAIKU)).thenReturn(HAIKU);
-		when(search.search(QUESTION)).thenReturn(List.of(CONSENT));
+		when(search.search(QUESTION)).thenReturn(new SearchResult(List.of(CONSENT), 0.86));
 		when(generation.answer(QUESTION, List.of(CONSENT), HAIKU))
 			.thenReturn(new Answer("Resposta.", HAIKU, List.of(), false));
 
@@ -86,13 +89,13 @@ class QuestionServiceTest {
 	void answersWithoutTheModelWhenNoDocumentIsActive() {
 		when(usage.checkQuery(7, IP)).thenReturn(user);
 		when(models.choose(false, null)).thenReturn(OPUS);
-		when(search.search(QUESTION)).thenReturn(List.of());
+		when(search.search(QUESTION)).thenReturn(new SearchResult(List.of(), null));
 
 		Answer answer = service.ask(7, IP, QUESTION, null);
 
 		assertThat(answer).isEqualTo(new Answer(QuestionService.NO_DOCUMENTS, null, List.of(), false));
 		verifyNoInteractions(generation);
-		verify(usage, never()).recordQuery(anyLong(), anyString(), anyString());
+		verify(usage, never()).recordQuery(anyLong(), anyString(), anyString(), anyDouble());
 	}
 
 	/**
@@ -107,11 +110,11 @@ class QuestionServiceTest {
 		AppUser other = UserFixtures.user(UserStatus.ACTIVE);
 		when(usage.checkQuery(8, IP)).thenReturn(other);
 		when(models.choose(false, null)).thenReturn(OPUS);
-		when(search.search(QUESTION)).thenReturn(List.of(CONSENT));
+		when(search.search(QUESTION)).thenReturn(new SearchResult(List.of(CONSENT), 0.86));
 		when(generation.answer(any(), any(), any())).thenThrow(new AnswerRefusedException("refused"));
 		assertThatThrownBy(() -> service.ask(8, IP, QUESTION, null)).isInstanceOf(AnswerRefusedException.class);
 
-		verify(usage, never()).recordQuery(anyLong(), anyString(), anyString());
+		verify(usage, never()).recordQuery(anyLong(), anyString(), anyString(), anyDouble());
 	}
 
 }

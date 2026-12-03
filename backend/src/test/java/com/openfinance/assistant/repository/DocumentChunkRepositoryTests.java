@@ -2,6 +2,7 @@ package com.openfinance.assistant.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
 
@@ -158,6 +159,22 @@ class DocumentChunkRepositoryTests {
 
 		assertThat(nearest).extracting(DocumentChunk::getPosition).containsExactly(2, 1);
 		assertThat(nearest).extracting(chunk -> chunk.getDocument().getCode()).containsOnly("RES_CONJ_1");
+	}
+
+	/**
+	 * Checks the distance to the closest chunk of the active documents, and that it is empty
+	 * when no document is active.
+	 */
+	@Test
+	void calculatesTheDistanceToTheClosestChunk() {
+		assertThat(chunks.findSmallestDistance(unit(0))).isNull();
+
+		chunks.save(chunk(active, 0, unit(1)));
+		chunks.save(chunk(planned, 0, unit(0)));
+		chunks.flush();
+
+		assertThat(chunks.findSmallestDistance(unit(1))).isCloseTo(0.0, within(1e-6));
+		assertThat(chunks.findSmallestDistance(unit(0))).isCloseTo(1.0, within(1e-6));
 	}
 
 	/**

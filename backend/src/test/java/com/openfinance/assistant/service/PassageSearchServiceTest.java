@@ -9,7 +9,7 @@ import java.util.List;
 import com.openfinance.assistant.AnswerFixtures;
 import com.openfinance.assistant.entity.Document;
 import com.openfinance.assistant.entity.DocumentChunk;
-import com.openfinance.assistant.model.Passage;
+import com.openfinance.assistant.model.SearchResult;
 import com.openfinance.assistant.repository.DocumentChunkRepository;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +26,8 @@ class PassageSearchServiceTest {
 			AnswerFixtures.properties());
 
 	/**
-	 * Checks that the question is embedded as a query and the closest chunks become passages.
+	 * Checks that the question is embedded as a query, the closest chunks become passages and
+	 * the distance of the closest one becomes a similarity.
 	 */
 	@Test
 	void findsTheClosestPassages() {
@@ -41,10 +42,24 @@ class PassageSearchServiceTest {
 		when(chunk.getSection()).thenReturn("Art. 10");
 		when(chunk.getText()).thenReturn("O consentimento deve ter prazo de validade compatível com as finalidades.");
 		when(chunks.findNearest(embedding, 8)).thenReturn(List.of(chunk));
+		when(chunks.findSmallestDistance(embedding)).thenReturn(0.125);
 
-		List<Passage> passages = service.search("Qual o prazo?");
+		SearchResult result = service.search("Qual o prazo?");
 
-		assertThat(passages).containsExactly(AnswerFixtures.CONSENT);
+		assertThat(result.passages()).containsExactly(AnswerFixtures.CONSENT);
+		assertThat(result.bestSimilarity()).isEqualTo(0.875);
+	}
+
+	/**
+	 * Checks that, without active documents, there is no passage and no similarity.
+	 */
+	@Test
+	void findsNothingWithoutActiveDocuments() {
+		float[] embedding = { 1f, 0f };
+		when(embeddings.embedQuery("Qual o prazo?")).thenReturn(embedding);
+		when(chunks.findNearest(embedding, 8)).thenReturn(List.of());
+
+		assertThat(service.search("Qual o prazo?")).isEqualTo(new SearchResult(List.of(), null));
 	}
 
 }

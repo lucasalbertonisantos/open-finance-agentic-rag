@@ -11,14 +11,17 @@ import com.openfinance.assistant.exception.ServiceLimitReachedException;
 import com.openfinance.assistant.exception.UnsupportedModelException;
 import com.openfinance.assistant.exception.UsageLimitExceededException;
 import com.openfinance.assistant.model.Answer;
-import com.openfinance.assistant.model.Passage;
+import com.openfinance.assistant.model.SearchResult;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
  * Answers the questions of the users: checks the limits, chooses the model, finds the passages
- * of the active documents and asks the model. Only answered questions are counted.
+ * of the active documents and asks the model. Only answered questions are counted, with the
+ * model that answered and the similarity of the closest passage.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class QuestionService {
@@ -52,12 +55,14 @@ public class QuestionService {
 	public Answer ask(long userId, String ip, String question, String requestedModel) {
 		AppUser user = usage.checkQuery(userId, ip);
 		String model = models.choose(user.getRole() == UserRole.ADMIN, requestedModel);
-		List<Passage> passages = search.search(question);
-		if (passages.isEmpty()) {
+		SearchResult found = search.search(question);
+		if (found.passages().isEmpty()) {
 			return new Answer(NO_DOCUMENTS, null, List.of(), false);
 		}
-		Answer answer = generation.answer(question, passages, model);
-		usage.recordQuery(userId, ip, answer.model());
+		Answer answer = generation.answer(question, found.passages(), model);
+		log.info("Question answered by {}; similarity of the closest passage {}", answer.model(),
+				found.bestSimilarity());
+		usage.recordQuery(userId, ip, answer.model(), found.bestSimilarity());
 		return answer;
 	}
 

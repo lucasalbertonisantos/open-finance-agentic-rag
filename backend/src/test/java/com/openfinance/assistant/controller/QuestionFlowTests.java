@@ -1,6 +1,7 @@
 package com.openfinance.assistant.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -126,7 +127,8 @@ class QuestionFlowTests {
 	/**
 	 * Checks the tiers of the month: the first question goes to Opus, the next five to Sonnet
 	 * and the seventh to Haiku. Each answer tells the model and cites the passage, and each
-	 * question is recorded with its model, not as a call to the other APIs.
+	 * question is recorded with its model and the similarity of the closest passage, not as a
+	 * call to the other APIs.
 	 */
 	@Test
 	void followsTheTiersAndRecordsTheModel() throws Exception {
@@ -151,6 +153,9 @@ class QuestionFlowTests {
 		assertThat(jdbc.queryForList("SELECT model FROM api_usage WHERE kind = 'QUERY' ORDER BY id", String.class))
 			.isEqualTo(models);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM api_usage WHERE kind = 'OTHER'", Long.class)).isZero();
+		assertThat(jdbc.queryForList("SELECT best_similarity FROM api_usage WHERE kind = 'QUERY'", Double.class))
+			.hasSize(7)
+			.allSatisfy(similarity -> assertThat(similarity).isCloseTo(1.0, within(1e-6)));
 	}
 
 	/**

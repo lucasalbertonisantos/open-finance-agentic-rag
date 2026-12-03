@@ -73,6 +73,35 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 	List<DocumentChunk> findNearestToVector(@Param("embedding") String embedding, @Param("limit") int limit);
 
 	/**
+	 * Calculates the cosine distance between an embedding and the closest chunk of the active
+	 * documents.
+	 *
+	 * @param embedding normalized embedding, usually of a question
+	 * @return the distance, from 0 (same direction) to 2, or {@code null} if no document is
+	 *         active
+	 */
+	default Double findSmallestDistance(float[] embedding) {
+		return findSmallestDistanceToVector(toVectorText(embedding));
+	}
+
+	/**
+	 * Calculates the cosine distance between an embedding written as pgvector text and the
+	 * closest chunk of the active documents.
+	 *
+	 * @param embedding embedding written as {@code [0.1,0.2,...]}
+	 * @return the distance, or {@code null} if no document is active
+	 */
+	@Query(value = """
+			SELECT chunk.embedding <=> CAST(:embedding AS vector)
+			FROM document_chunk chunk
+			JOIN document ON document.id = chunk.document_id
+			WHERE document.status = 'ACTIVE'
+			ORDER BY chunk.embedding <=> CAST(:embedding AS vector)
+			LIMIT 1
+			""", nativeQuery = true)
+	Double findSmallestDistanceToVector(@Param("embedding") String embedding);
+
+	/**
 	 * Writes an embedding in the text format of pgvector, such as {@code [0.1,0.2]}.
 	 *
 	 * @param embedding embedding to write
