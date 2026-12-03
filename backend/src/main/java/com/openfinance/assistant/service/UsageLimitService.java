@@ -82,13 +82,14 @@ public class UsageLimitService {
 	 *
 	 * @param userId id of the user
 	 * @param ip IP of the request
+	 * @return the user, who may ask
 	 * @throws InvalidCredentialsException if the user is not active
 	 * @throws ServiceLimitReachedException if the service reached its limit and it was not
 	 *         released for the user
 	 * @throws UsageLimitExceededException if the limit of the user or of the IP was reached
 	 */
 	@Transactional(readOnly = true)
-	public void checkQuery(long userId, String ip) {
+	public AppUser checkQuery(long userId, String ip) {
 		AppUser user = activeUser(userId);
 		boolean admin = user.getRole() == UserRole.ADMIN;
 		QueryCapacity capacity = capacity();
@@ -97,7 +98,7 @@ public class UsageLimitService {
 					+ " questions; questions are blocked until " + capacity.period().end());
 		}
 		if (admin) {
-			return;
+			return user;
 		}
 		UsagePeriod period = capacity.period();
 		if (usage.countByUserAndKindAndCreatedAtGreaterThanEqual(user, UsageKind.QUERY,
@@ -109,6 +110,7 @@ public class UsageLimitService {
 			throw exceeded("Monthly limit of " + limits.sharedIpQueryLimit()
 					+ " questions for users of this IP address reached", period);
 		}
+		return user;
 	}
 
 	/**
@@ -121,8 +123,33 @@ public class UsageLimitService {
 	 */
 	@Transactional
 	public void record(long userId, UsageKind kind, String ip) {
+		save(userId, kind, ip, null);
+	}
+
+	/**
+	 * Counts a question answered by a model. When it makes the service reach its limit, the
+	 * administrator is told once in the month.
+	 *
+	 * @param userId id of the user
+	 * @param ip IP of the request
+	 * @param model model that answered
+	 */
+	@Transactional
+	public void recordQuery(long userId, String ip, String model) {
+		save(userId, UsageKind.QUERY, ip, model);
+	}
+
+	/**
+	 * Saves a call and, for a question, tells the administrator when the limit is reached.
+	 *
+	 * @param userId id of the user
+	 * @param kind kind of call
+	 * @param ip IP of the request
+	 * @param model model that answered, or {@code null}
+	 */
+	private void save(long userId, UsageKind kind, String ip, String model) {
 		Instant now = clock.instant();
-		usage.save(new ApiUsage(users.getReferenceById(userId), kind, ip, now));
+		usage.save(new ApiUsage(users.getReferenceById(userId), kind, ip, model, now));
 		if (kind == UsageKind.QUERY) {
 			QueryCapacity capacity = capacity();
 			if (capacity.reached() && limitMonths.markNotified(capacity.period().start(), now) == 1) {

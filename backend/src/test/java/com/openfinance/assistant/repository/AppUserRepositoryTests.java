@@ -57,7 +57,7 @@ class AppUserRepositoryTests {
 		AppUser recent = deleted("recent@example.com", now.minus(5, ChronoUnit.DAYS));
 		tokens.save(new UserToken(old, TokenPurpose.DELETION, "a".repeat(64), "203.0.113.5", now));
 		refreshTokens.save(new RefreshToken(old, "b".repeat(64), now));
-		usage.save(new ApiUsage(old, UsageKind.QUERY, "203.0.113.5", now));
+		usage.save(new ApiUsage(old, UsageKind.QUERY, "203.0.113.5", "claude-haiku-5-5", now));
 		users.flush();
 
 		int removed = users.deleteByDeletedAtBefore(now.minus(30, ChronoUnit.DAYS));

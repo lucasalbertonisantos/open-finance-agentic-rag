@@ -44,4 +44,14 @@ public interface ApiUsageRepository extends JpaRepository<ApiUsage, Long> {
 	 */
 	long countByKindAndCreatedAtGreaterThanEqual(UsageKind kind, Instant since);
 
+	/**
+	 * Counts the calls of every user since a moment, leaving out the users of a role.
+	 *
+	 * @param kind kind of call
+	 * @param since start of the period
+	 * @param role role to leave out, the administrators
+	 * @return the number of calls
+	 */
+	long countByKindAndCreatedAtGreaterThanEqualAndUserRoleNot(UsageKind kind, Instant since, UserRole role);
+
 }

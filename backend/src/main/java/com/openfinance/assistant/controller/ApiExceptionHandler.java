@@ -3,14 +3,18 @@ package com.openfinance.assistant.controller;
 import java.util.stream.Collectors;
 
 import com.openfinance.assistant.dto.ErrorResponse;
+import com.openfinance.assistant.exception.AnswerRefusedException;
 import com.openfinance.assistant.exception.DocumentNotFoundException;
 import com.openfinance.assistant.exception.IngestionException;
 import com.openfinance.assistant.exception.InvalidCredentialsException;
 import com.openfinance.assistant.exception.InvalidDocumentStateException;
 import com.openfinance.assistant.exception.InvalidTokenException;
 import com.openfinance.assistant.exception.InvalidUserDataException;
+import com.openfinance.assistant.exception.ModelChoiceForbiddenException;
+import com.openfinance.assistant.exception.ModelUnavailableException;
 import com.openfinance.assistant.exception.ServiceLimitReachedException;
 import com.openfinance.assistant.exception.TooManyRequestsException;
+import com.openfinance.assistant.exception.UnsupportedModelException;
 import com.openfinance.assistant.exception.UsageLimitExceededException;
 import com.openfinance.assistant.model.IngestionStep;
 import lombok.extern.slf4j.Slf4j;
@@ -147,6 +151,52 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(ServiceLimitReachedException.class)
 	public ResponseEntity<ErrorResponse> serviceLimitReached(ServiceLimitReachedException ex) {
 		return error(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_LIMIT_REACHED", ex.getMessage());
+	}
+
+	/**
+	 * Answers 403 when a user that is not an administrator chooses the model.
+	 *
+	 * @param ex error
+	 * @return the error response
+	 */
+	@ExceptionHandler(ModelChoiceForbiddenException.class)
+	public ResponseEntity<ErrorResponse> modelChoiceForbidden(ModelChoiceForbiddenException ex) {
+		return error(HttpStatus.FORBIDDEN, "MODEL_CHOICE_FORBIDDEN", ex.getMessage());
+	}
+
+	/**
+	 * Answers 400 for a model that is not allowed.
+	 *
+	 * @param ex error
+	 * @return the error response
+	 */
+	@ExceptionHandler(UnsupportedModelException.class)
+	public ResponseEntity<ErrorResponse> unsupportedModel(UnsupportedModelException ex) {
+		return error(HttpStatus.BAD_REQUEST, "UNSUPPORTED_MODEL", ex.getMessage());
+	}
+
+	/**
+	 * Answers 422 when the model declined to answer.
+	 *
+	 * @param ex error
+	 * @return the error response
+	 */
+	@ExceptionHandler(AnswerRefusedException.class)
+	public ResponseEntity<ErrorResponse> answerRefused(AnswerRefusedException ex) {
+		return error(HttpStatus.UNPROCESSABLE_CONTENT, "ANSWER_REFUSED", ex.getMessage());
+	}
+
+	/**
+	 * Answers 503 when the provider of the model is temporarily unavailable, and 502 for its
+	 * other failures.
+	 *
+	 * @param ex error
+	 * @return the error response
+	 */
+	@ExceptionHandler(ModelUnavailableException.class)
+	public ResponseEntity<ErrorResponse> modelUnavailable(ModelUnavailableException ex) {
+		return error(ex.isTemporary() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY, "MODEL_UNAVAILABLE",
+				ex.getMessage());
 	}
 
 	/**

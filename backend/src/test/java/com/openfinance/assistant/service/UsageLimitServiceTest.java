@@ -102,7 +102,7 @@ class UsageLimitServiceTest {
 		when(usage.countByIpAndKindAndCreatedAtGreaterThanEqualAndUserRoleNot(IP, UsageKind.QUERY, PERIOD_START,
 				UserRole.ADMIN))
 			.thenReturn(59L);
-		assertThatNoException().isThrownBy(() -> service.checkQuery(7, IP));
+		assertThat(service.checkQuery(7, IP)).isSameAs(user);
 
 		when(usage.countByIpAndKindAndCreatedAtGreaterThanEqualAndUserRoleNot(IP, UsageKind.QUERY, PERIOD_START,
 				UserRole.ADMIN))
@@ -192,6 +192,21 @@ class UsageLimitServiceTest {
 		assertThat(saved.getAllValues().get(0).getCreatedAt()).isEqualTo(NOW);
 		verify(limitMonths, never()).markNotified(any(), any());
 		verifyNoInteractions(emails);
+	}
+
+	/**
+	 * Checks that a question is recorded with the model that answered it.
+	 */
+	@Test
+	void recordsTheModelOfAQuestion() {
+		when(users.getReferenceById(7L)).thenReturn(user);
+
+		service.recordQuery(7, IP, "claude-haiku-5-5");
+
+		ArgumentCaptor<ApiUsage> saved = ArgumentCaptor.forClass(ApiUsage.class);
+		verify(usage).save(saved.capture());
+		assertThat(saved.getValue().getKind()).isEqualTo(UsageKind.QUERY);
+		assertThat(saved.getValue().getModel()).isEqualTo("claude-haiku-5-5");
 	}
 
 	/**

@@ -12,16 +12,20 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
+	/** Questions to the model, which have their own limits. */
+	static final String QUESTIONS_PATH = "/api/questions";
+
 	private final UsageLimitInterceptor usageLimit;
 
 	/**
-	 * Applies the usage limit to the paths under {@code /api}.
+	 * Applies the usage limit to the paths under {@code /api}, except the questions to the
+	 * model, which {@code QuestionService} limits.
 	 *
 	 * @param registry interceptor registry
 	 */
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
-		registry.addInterceptor(usageLimit).addPathPatterns("/api/**");
+		registry.addInterceptor(usageLimit).addPathPatterns("/api/**").excludePathPatterns(QUESTIONS_PATH);
 	}
 
 }

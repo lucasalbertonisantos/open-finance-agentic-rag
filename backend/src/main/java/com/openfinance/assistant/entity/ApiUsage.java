@@ -40,6 +40,9 @@ public class ApiUsage {
 	/** IP of the call; personal data, removed with the user. */
 	private String ip;
 
+	/** Model that answered a question, or {@code null} for the other APIs. */
+	private String model;
+
 	@Column(updatable = false)
 	private Instant createdAt;
 
@@ -49,12 +52,14 @@ public class ApiUsage {
 	 * @param user user that made the call
 	 * @param kind kind of call
 	 * @param ip IP of the call
+	 * @param model model that answered a question, or {@code null}
 	 * @param createdAt time of the call
 	 */
-	public ApiUsage(AppUser user, UsageKind kind, String ip, Instant createdAt) {
+	public ApiUsage(AppUser user, UsageKind kind, String ip, String model, Instant createdAt) {
 		this.user = user;
 		this.kind = kind;
 		this.ip = ip;
+		this.model = model;
 		this.createdAt = createdAt;
 	}
 
