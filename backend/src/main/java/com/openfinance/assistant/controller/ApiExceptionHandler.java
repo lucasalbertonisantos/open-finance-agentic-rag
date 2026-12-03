@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 import com.openfinance.assistant.dto.ErrorResponse;
 import com.openfinance.assistant.exception.AnswerRefusedException;
 import com.openfinance.assistant.exception.DocumentNotFoundException;
+import com.openfinance.assistant.exception.EmailDeliveryException;
 import com.openfinance.assistant.exception.IngestionException;
 import com.openfinance.assistant.exception.InvalidCredentialsException;
 import com.openfinance.assistant.exception.InvalidDocumentStateException;
@@ -197,6 +198,17 @@ public class ApiExceptionHandler {
 	public ResponseEntity<ErrorResponse> modelUnavailable(ModelUnavailableException ex) {
 		return error(ex.isTemporary() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY, "MODEL_UNAVAILABLE",
 				ex.getMessage());
+	}
+
+	/**
+	 * Answers 503 when an email could not be sent; the action was undone and can be tried again.
+	 *
+	 * @param ex error
+	 * @return the error response
+	 */
+	@ExceptionHandler(EmailDeliveryException.class)
+	public ResponseEntity<ErrorResponse> emailDelivery(EmailDeliveryException ex) {
+		return error(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_UNAVAILABLE", ex.getMessage());
 	}
 
 	/**

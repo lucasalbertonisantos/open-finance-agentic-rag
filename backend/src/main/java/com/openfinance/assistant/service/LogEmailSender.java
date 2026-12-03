@@ -1,6 +1,7 @@
 package com.openfinance.assistant.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
  */
 @Slf4j
 @Service
+@ConditionalOnProperty(name = "openfinance.mail.provider", havingValue = "log", matchIfMissing = true)
 public class LogEmailSender implements EmailSender {
 
 	/**

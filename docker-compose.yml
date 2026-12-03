@@ -29,6 +29,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with at least 32 characters}
       # Email that becomes administrator when activated
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      # Emails: "smtp" sends them through the mailbox; "log" only writes them to the log
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-log}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       # Key of the Anthropic API, for the questions
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:

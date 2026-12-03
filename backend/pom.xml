@@ -19,6 +19,7 @@
 		<jsoup.version>1.24.1</jsoup.version>
 		<springdoc.version>3.2.1</springdoc.version>
 		<spring-ai.version>2.1.0</spring-ai.version>
+		<greenmail.version>2.1.16</greenmail.version>
 		<djl.version>0.40.0</djl.version>
 		<onnxruntime.version>1.32.0</onnxruntime.version>
 		<!-- Integration tests need Docker, so they only run with -Pintegration -->
@@ -71,6 +72,10 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.hibernate.orm</groupId>
@@ -139,6 +144,13 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- SMTP server inside the tests, so the emails are checked without sending them -->
+		<dependency>
+			<groupId>com.icegreen</groupId>
+			<artifactId>greenmail</artifactId>
+			<version>${greenmail.version}</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

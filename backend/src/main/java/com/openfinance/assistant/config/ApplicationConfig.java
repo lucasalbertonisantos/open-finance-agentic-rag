@@ -10,7 +10,8 @@ import org.springframework.context.annotation.Configuration;
  * General beans of the application.
  */
 @Configuration
-@EnableConfigurationProperties({ UserProperties.class, UsageProperties.class, AnswerProperties.class })
+@EnableConfigurationProperties({ UserProperties.class, UsageProperties.class, AnswerProperties.class,
+		MailProperties.class })
 public class ApplicationConfig {
 
 	/**

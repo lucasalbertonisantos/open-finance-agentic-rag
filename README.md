@@ -38,8 +38,11 @@ APIs, log in and paste the `accessToken` in **Authorize**. Set `SWAGGER_ENABLED=
 
 ## Accounts
 
-Every API needs an account, except the ones that create or confirm it. The emails are written to
-the log of the backend until an email provider is chosen.
+Every API needs an account, except the ones that create or confirm it. By default the emails are
+only written to the log of the backend. To send them through a mailbox with SMTP (by default
+`smtp.hostinger.com`, port 465 with TLS), set `MAIL_PROVIDER=smtp`, `MAIL_FROM`, `MAIL_USERNAME` and
+`MAIL_PASSWORD`; `MAIL_HOST` and `MAIL_PORT` change the server. To reach the inbox, the domain needs
+SPF, DKIM and DMARC records.
 
 1. `POST /api/users` with `email`, `name` and `birthDate` (18 or older). A code valid for 30 minutes
    is sent by email, with the usage rules. Asking again while pending sends a new code.

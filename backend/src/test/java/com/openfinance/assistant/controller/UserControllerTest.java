@@ -23,6 +23,7 @@ import com.openfinance.assistant.UserFixtures;
 import com.openfinance.assistant.config.SecurityConfig;
 import com.openfinance.assistant.entity.UsageKind;
 import com.openfinance.assistant.entity.UserStatus;
+import com.openfinance.assistant.exception.EmailDeliveryException;
 import com.openfinance.assistant.exception.InvalidCredentialsException;
 import com.openfinance.assistant.exception.InvalidTokenException;
 import com.openfinance.assistant.exception.InvalidUserDataException;
@@ -97,7 +98,8 @@ class UserControllerTest {
 	}
 
 	/**
-	 * Checks the errors of the registration: under age and too many requests.
+	 * Checks the errors of the registration: under age, too many requests and an email that
+	 * could not be sent.
 	 */
 	@Test
 	void answersTheErrorsOfTheRegistration() throws Exception {
@@ -112,6 +114,12 @@ class UserControllerTest {
 		mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(SIGNUP))
 			.andExpect(status().isTooManyRequests())
 			.andExpect(jsonPath("$.error").value("TOO_MANY_REQUESTS"));
+
+		doThrow(new EmailDeliveryException("The email could not be sent; try again later", null)).when(accounts)
+			.register(anyString(), anyString(), any(), anyString());
+		mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(SIGNUP))
+			.andExpect(status().isServiceUnavailable())
+			.andExpect(jsonPath("$.error").value("EMAIL_UNAVAILABLE"));
 	}
 
 	/**

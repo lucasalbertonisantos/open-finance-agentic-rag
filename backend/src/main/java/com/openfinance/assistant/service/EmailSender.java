@@ -1,8 +1,8 @@
 package com.openfinance.assistant.service;
 
 /**
- * Sends emails. The provider is chosen later; until then {@link LogEmailSender} writes them to
- * the log.
+ * Sends emails. {@code openfinance.mail.provider} chooses the implementation: {@link SmtpEmailSender}
+ * sends them through a mail server, {@link LogEmailSender} only writes them to the log.
  */
 public interface EmailSender {
 
