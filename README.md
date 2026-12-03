@@ -56,7 +56,7 @@ Other operations:
 | `POST /api/users/password-reset`, `.../confirmation` | New password, confirmed by a code; the current one works until then |
 | `POST /api/users/me/deletion`, `/api/users/deletion/confirmation` | Delete the account, confirmed by a code |
 
-Monthly limits, renewed on the day of the registration: 30 questions to the model per user (60 in
+Monthly limits, renewed on the first day of each month (UTC): 30 questions to the model per user (60 in
 total per IP shared by several users) and 100 calls to the other APIs. Only successful calls count.
 A deleted account is kept for 30 days; registering again in that time restores it with the new
 data, and after that it is removed for good. The document APIs need the administrator role.

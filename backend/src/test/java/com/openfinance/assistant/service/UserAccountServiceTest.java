@@ -98,7 +98,7 @@ class UserAccountServiceTest {
 		assertThat(token.getTokenHash()).isEqualTo("hash-code");
 		assertThat(token.getRequesterIp()).isEqualTo(IP);
 		assertThat(token.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(30)));
-		verify(emails).sendActivation(user.getValue(), "code", LocalDate.of(2026, 12, 2));
+		verify(emails).sendActivation(user.getValue(), "code");
 	}
 
 	/**
@@ -159,7 +159,7 @@ class UserAccountServiceTest {
 
 		assertThat(previous.getUsedAt()).isEqualTo(NOW);
 		assertThat(pending.getName()).isEqualTo("Ana Maria");
-		verify(emails).sendActivation(pending, "code", LocalDate.of(2026, 1, 15));
+		verify(emails).sendActivation(pending, "code");
 	}
 
 	/**
@@ -178,7 +178,7 @@ class UserAccountServiceTest {
 		assertThat(deleted.getName()).isEqualTo("Ana Souza");
 		assertThat(deleted.getBirthDate()).isEqualTo(LocalDate.of(1991, 1, 1));
 		assertThat(deleted.getDeletedAt()).isNotNull();
-		verify(emails).sendActivation(deleted, "code", LocalDate.of(2026, 1, 15));
+		verify(emails).sendActivation(deleted, "code");
 	}
 
 	/**

@@ -34,11 +34,11 @@ class UserEmailServiceTest {
 	 */
 	@Test
 	void explainsTheRulesInTheRegistrationEmail() {
-		emails.sendActivation(user, "CODE-123", LocalDate.of(2026, 1, 15));
+		emails.sendActivation(user, "CODE-123");
 
 		assertThat(body("Confirm your registration")).contains("Hello Ana", "CODE-123", "within 30 minutes",
 				"Up to 30 questions", "up to 60 questions per month in total", "Up to 100 calls",
-				"Only successful calls", "on day 15", "last day of the month", "email cannot be changed",
+				"Only successful calls", "first day of every month (UTC)", "email cannot be changed",
 				"kept for 30 days", "cannot be recovered");
 	}
 

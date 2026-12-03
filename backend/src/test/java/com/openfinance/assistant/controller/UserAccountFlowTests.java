@@ -1,7 +1,6 @@
 package com.openfinance.assistant.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -166,7 +165,7 @@ class UserAccountFlowTests {
 	private String lastActivationCode(String email) {
 		ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
 		verify(emails, Mockito.atLeastOnce()).sendActivation(argThat(user -> user.getEmail().equals(email)),
-				code.capture(), any());
+				code.capture());
 		return code.getValue();
 	}
 

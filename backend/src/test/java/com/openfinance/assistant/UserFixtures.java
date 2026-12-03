@@ -13,7 +13,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  */
 public final class UserFixtures {
 
-	/** Registration of the users: periods start on day 15. */
+	/** Registration of the users. */
 	public static final Instant REGISTERED_AT = Instant.parse("2026-01-15T12:00:00Z");
 
 	private UserFixtures() {

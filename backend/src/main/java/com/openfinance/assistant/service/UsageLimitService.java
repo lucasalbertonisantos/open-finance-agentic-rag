@@ -2,7 +2,6 @@ package com.openfinance.assistant.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 
 import com.openfinance.assistant.config.UsageProperties;
 import com.openfinance.assistant.entity.ApiUsage;
@@ -20,7 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Monthly limits of API calls, counted per period that starts on the day of the registration.
+ * Monthly limits of API calls, counted per calendar month in UTC: the counters renew on the
+ * first day of each month.
  * Questions to the model have a limit per user and a limit per IP, which only matters when
  * users share an IP, because it is larger than the limit per user. Administrators have no
  * limits and their calls are not counted.
@@ -51,7 +51,7 @@ public class UsageLimitService {
 		if (user.getRole() == UserRole.ADMIN) {
 			return false;
 		}
-		UsagePeriod period = periodOf(user);
+		UsagePeriod period = currentPeriod();
 		if (usage.countByUserAndKindAndCreatedAtGreaterThanEqual(user, UsageKind.OTHER,
 				period.startInstant()) >= limits.otherLimit()) {
 			throw exceeded("Monthly limit of " + limits.otherLimit() + " API calls reached", period);
@@ -74,7 +74,7 @@ public class UsageLimitService {
 		if (user.getRole() == UserRole.ADMIN) {
 			return false;
 		}
-		UsagePeriod period = periodOf(user);
+		UsagePeriod period = currentPeriod();
 		if (usage.countByUserAndKindAndCreatedAtGreaterThanEqual(user, UsageKind.QUERY,
 				period.startInstant()) >= limits.queryLimit()) {
 			throw exceeded("Monthly limit of " + limits.queryLimit() + " questions reached", period);
@@ -109,7 +109,7 @@ public class UsageLimitService {
 	@Transactional(readOnly = true)
 	public UsageOverview overview(long userId) {
 		AppUser user = activeUser(userId);
-		UsagePeriod period = periodOf(user);
+		UsagePeriod period = currentPeriod();
 		return new UsageOverview(period,
 				usage.countByUserAndKindAndCreatedAtGreaterThanEqual(user, UsageKind.QUERY, period.startInstant()),
 				limits.queryLimit(),
@@ -118,13 +118,12 @@ public class UsageLimitService {
 	}
 
 	/**
-	 * Finds the current period of a user.
+	 * Finds the current period, the calendar month in UTC.
 	 *
-	 * @param user user
 	 * @return the period
 	 */
-	private UsagePeriod periodOf(AppUser user) {
-		return UsagePeriod.containing(LocalDate.ofInstant(user.getCreatedAt(), ZoneOffset.UTC), LocalDate.now(clock));
+	private UsagePeriod currentPeriod() {
+		return UsagePeriod.containing(LocalDate.now(clock));
 	}
 
 	/**

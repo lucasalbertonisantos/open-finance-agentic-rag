@@ -194,11 +194,11 @@ class UserControllerTest {
 		verify(accounts).requestDeletion(7, "127.0.0.1");
 
 		when(usage.overview(7)).thenReturn(new UsageOverview(
-				new UsagePeriod(LocalDate.of(2026, 11, 15), LocalDate.of(2026, 12, 15)), 4, 30, 12, 100));
+				new UsagePeriod(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1)), 4, 30, 12, 100));
 		mvc.perform(get("/api/users/me/usage").with(user7()))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.periodStart").value("2026-11-15"))
-			.andExpect(jsonPath("$.renewsOn").value("2026-12-15"))
+			.andExpect(jsonPath("$.periodStart").value("2026-12-01"))
+			.andExpect(jsonPath("$.renewsOn").value("2027-01-01"))
 			.andExpect(jsonPath("$.queries").value(4))
 			.andExpect(jsonPath("$.queryLimit").value(30))
 			.andExpect(jsonPath("$.otherCalls").value(12))

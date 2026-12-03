@@ -27,9 +27,8 @@ public class UserEmailService {
 	 *
 	 * @param user registered user
 	 * @param token confirmation code
-	 * @param registeredOn day the user first registered, when the counters renew
 	 */
-	public void sendActivation(AppUser user, String token, LocalDate registeredOn) {
+	public void sendActivation(AppUser user, String token) {
 		sender.send(user.getEmail(), "Confirm your registration", """
 				Hello %s,
 
@@ -45,8 +44,7 @@ public class UserEmailService {
 				same IP address, that address has up to %d questions per month in total.
 				- Up to %d calls per month to the other APIs.
 				- Only successful calls are counted.
-				- The counters renew every month on day %d, the day of your registration; in shorter \
-				months, on the last day of the month.
+				- The counters renew on the first day of every month (UTC).
 				- You can change your name and date of birth. The email cannot be changed: to use \
 				another email, register it as a new user.
 				- If you delete your account, it is kept for %d days. Registering again in this time \
@@ -54,7 +52,7 @@ public class UserEmailService {
 
 				If you did not ask for this registration, ignore this email.
 				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token, usage.queryLimit(),
-				usage.sharedIpQueryLimit(), usage.otherLimit(), registeredOn.getDayOfMonth(),
+				usage.sharedIpQueryLimit(), usage.otherLimit(),
 				users.retentionAfterDeletion().toDays()));
 	}
 

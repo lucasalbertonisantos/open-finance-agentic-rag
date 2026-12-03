@@ -51,7 +51,7 @@ public class AppUser {
 	@Enumerated(EnumType.STRING)
 	private UserStatus status;
 
-	/** First registration; the monthly usage periods start on this day. */
+	/** First registration; kept when a deleted user registers again. */
 	@CreationTimestamp
 	@Column(updatable = false)
 	@Setter(AccessLevel.NONE)

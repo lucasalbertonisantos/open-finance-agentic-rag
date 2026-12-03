@@ -61,7 +61,7 @@ public class UserAccountService {
 	/**
 	 * Registers a user and sends the confirmation code. A new email creates a pending user; a
 	 * pending one receives a new code; an active one is ignored; a deleted one becomes pending
-	 * again with the new data, keeping the original registration day.
+	 * again with the new data.
 	 *
 	 * @param email email of the user
 	 * @param name name of the user
@@ -77,7 +77,7 @@ public class UserAccountService {
 		Optional<AppUser> found = users.findByEmail(AppUser.normalizeEmail(email));
 		if (found.isEmpty()) {
 			AppUser user = users.save(new AppUser(email, name.trim(), birthDate));
-			emails.sendActivation(user, issueToken(user, TokenPurpose.ACTIVATION, ip), today());
+			emails.sendActivation(user, issueToken(user, TokenPurpose.ACTIVATION, ip));
 			return;
 		}
 		AppUser user = found.get();
@@ -91,8 +91,7 @@ public class UserAccountService {
 		user.setName(name.trim());
 		user.setBirthDate(birthDate);
 		user.setStatus(UserStatus.PENDING);
-		emails.sendActivation(user, issueToken(user, TokenPurpose.ACTIVATION, ip),
-				LocalDate.ofInstant(user.getCreatedAt(), ZoneOffset.UTC));
+		emails.sendActivation(user, issueToken(user, TokenPurpose.ACTIVATION, ip));
 	}
 
 	/**

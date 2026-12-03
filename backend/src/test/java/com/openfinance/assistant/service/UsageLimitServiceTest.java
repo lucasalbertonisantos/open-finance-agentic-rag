@@ -31,14 +31,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * Unit tests for {@link UsageLimitService}. The user registered on day 15, so on 2026-12-02
- * the period started on 2026-11-15.
+ * Unit tests for {@link UsageLimitService}. On 2026-12-02 the period is December 2026, whatever
+ * the day the user registered.
  */
 class UsageLimitServiceTest {
 
 	private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
 
-	private static final Instant PERIOD_START = Instant.parse("2026-11-15T00:00:00Z");
+	private static final Instant PERIOD_START = Instant.parse("2026-12-01T00:00:00Z");
 
 	private static final String IP = "203.0.113.5";
 
@@ -71,7 +71,7 @@ class UsageLimitServiceTest {
 		when(usage.countByUserAndKindAndCreatedAtGreaterThanEqual(user, UsageKind.OTHER, PERIOD_START))
 			.thenReturn(100L);
 		assertThatThrownBy(() -> service.checkOther(7)).isInstanceOf(UsageLimitExceededException.class)
-			.hasMessage("Monthly limit of 100 API calls reached; it renews on 2026-12-15");
+			.hasMessage("Monthly limit of 100 API calls reached; it renews on 2027-01-01");
 	}
 
 	/**
@@ -86,12 +86,12 @@ class UsageLimitServiceTest {
 
 		when(usage.countByIpAndKindAndCreatedAtGreaterThanEqual(IP, UsageKind.QUERY, PERIOD_START)).thenReturn(60L);
 		assertThatThrownBy(() -> service.checkQuery(7, IP)).isInstanceOf(UsageLimitExceededException.class)
-			.hasMessage("Monthly limit of 60 questions for users of this IP address reached; it renews on 2026-12-15");
+			.hasMessage("Monthly limit of 60 questions for users of this IP address reached; it renews on 2027-01-01");
 
 		when(usage.countByUserAndKindAndCreatedAtGreaterThanEqual(user, UsageKind.QUERY, PERIOD_START))
 			.thenReturn(30L);
 		assertThatThrownBy(() -> service.checkQuery(7, IP)).isInstanceOf(UsageLimitExceededException.class)
-			.hasMessage("Monthly limit of 30 questions reached; it renews on 2026-12-15");
+			.hasMessage("Monthly limit of 30 questions reached; it renews on 2027-01-01");
 	}
 
 	/**
@@ -144,7 +144,7 @@ class UsageLimitServiceTest {
 			.thenReturn(12L);
 
 		assertThat(service.overview(7)).isEqualTo(new UsageOverview(
-				new UsagePeriod(LocalDate.of(2026, 11, 15), LocalDate.of(2026, 12, 15)), 4, 30, 12, 100));
+				new UsagePeriod(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1)), 4, 30, 12, 100));
 	}
 
 }
