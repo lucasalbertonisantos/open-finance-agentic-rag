@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -25,7 +26,7 @@ class UserEmailServiceTest {
 
 	private final UserEmailService emails = new UserEmailService(sender,
 			new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), ""),
-			new UsageProperties(30, 60, 100));
+			new UsageProperties(30, 60, 100, 1500));
 
 	private final AppUser user = UserFixtures.user(UserStatus.PENDING);
 
@@ -63,6 +64,27 @@ class UserEmailServiceTest {
 
 		emails.sendDeletionDone(user, LocalDate.of(2027, 1, 1));
 		assertThat(body("Your account was deleted")).contains("2027-01-01");
+	}
+
+	/**
+	 * Checks that the administrator is told how to release the questions, and that nothing is
+	 * sent without an administrator email.
+	 */
+	@Test
+	void tellsTheAdministratorThatTheServiceLimitWasReached() {
+		new UserEmailService(sender, new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), ""),
+				new UsageProperties(30, 60, 100, 1500))
+			.sendServiceLimitReached(1500, LocalDate.of(2027, 1, 1));
+		verifyNoInteractions(sender);
+
+		new UserEmailService(sender,
+				new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), "Admin@Example.com"),
+				new UsageProperties(30, 60, 100, 1500))
+			.sendServiceLimitReached(1500, LocalDate.of(2027, 1, 1));
+		ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+		verify(sender).send(eq("admin@example.com"), eq("Monthly limit of questions reached"), body.capture());
+		assertThat(body.getValue()).contains("limit of 1500 questions", "until 2027-01-01",
+				"PUT /api/admin/query-capacity/release", "\"ADMIN\"", "\"ALL\"", "\"NONE\"");
 	}
 
 	/**

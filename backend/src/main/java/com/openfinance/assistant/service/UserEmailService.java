@@ -6,12 +6,14 @@ import com.openfinance.assistant.config.UsageProperties;
 import com.openfinance.assistant.config.UserProperties;
 import com.openfinance.assistant.entity.AppUser;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
  * Writes the emails sent to the users. The codes are pasted in the API, not opened as links,
  * so an email scanner that opens links cannot confirm an action by mistake.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserEmailService {
@@ -95,6 +97,28 @@ public class UserEmailService {
 				that, it is deleted for good. If it was not you, ignore this email.
 				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token,
 				users.retentionAfterDeletion().toDays()));
+	}
+
+	/**
+	 * Tells the administrator that the service reached its monthly limit of questions. Without
+	 * an administrator email, it is only logged.
+	 *
+	 * @param limit limit of questions of the service
+	 * @param renewsOn day the limit renews
+	 */
+	public void sendServiceLimitReached(int limit, LocalDate renewsOn) {
+		if (users.adminEmail().isBlank()) {
+			log.warn("The service reached {} questions this month, but no administrator email is configured", limit);
+			return;
+		}
+		sender.send(AppUser.normalizeEmail(users.adminEmail()), "Monthly limit of questions reached", """
+				The service reached its limit of %d questions this month. Questions are blocked for \
+				everyone until %s.
+
+				To release them until the end of the month, call PUT /api/admin/query-capacity/release \
+				with {"release": "ADMIN"} for administrators only, or {"release": "ALL"} for everyone. \
+				{"release": "NONE"} blocks them again.
+				""".formatted(limit, renewsOn));
 	}
 
 	/**

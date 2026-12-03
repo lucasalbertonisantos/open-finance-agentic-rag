@@ -58,6 +58,11 @@ Other operations:
 
 Monthly limits, renewed on the first day of each month (UTC): 30 questions to the model per user (60 in
 total per IP shared by several users) and 100 calls to the other APIs. Only successful calls count.
+To cap the cost, the whole service answers up to 1500 questions per month, administrators
+included. When it is reached, the administrator receives an email and questions are blocked until
+the next month, unless an administrator releases them with `PUT /api/admin/query-capacity/release`
+(`ADMIN` for administrators only, `ALL` for everyone, `NONE` to block again);
+`GET /api/admin/query-capacity` shows the state.
 A deleted account is kept for 30 days; registering again in that time restores it with the new
 data, and after that it is removed for good. The document APIs need the administrator role.
 

@@ -9,6 +9,7 @@ import com.openfinance.assistant.exception.InvalidCredentialsException;
 import com.openfinance.assistant.exception.InvalidDocumentStateException;
 import com.openfinance.assistant.exception.InvalidTokenException;
 import com.openfinance.assistant.exception.InvalidUserDataException;
+import com.openfinance.assistant.exception.ServiceLimitReachedException;
 import com.openfinance.assistant.exception.TooManyRequestsException;
 import com.openfinance.assistant.exception.UsageLimitExceededException;
 import com.openfinance.assistant.model.IngestionStep;
@@ -135,6 +136,17 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(UsageLimitExceededException.class)
 	public ResponseEntity<ErrorResponse> usageLimitExceeded(UsageLimitExceededException ex) {
 		return error(HttpStatus.TOO_MANY_REQUESTS, "USAGE_LIMIT_EXCEEDED", ex.getMessage());
+	}
+
+	/**
+	 * Answers 503 when the service reached its monthly limit of questions.
+	 *
+	 * @param ex error
+	 * @return the error response
+	 */
+	@ExceptionHandler(ServiceLimitReachedException.class)
+	public ResponseEntity<ErrorResponse> serviceLimitReached(ServiceLimitReachedException ex) {
+		return error(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_LIMIT_REACHED", ex.getMessage());
 	}
 
 	/**
