@@ -9,7 +9,9 @@ RUN sh mvnw -q -B package -DskipTests
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-RUN useradd --system app
+# The user has no home folder, so the embedding model is cached in /models, usually a volume
+RUN useradd --system app && mkdir /models && chown app /models
+ENV OPENFINANCE_EMBEDDING_CACHEDIRECTORY=/models
 USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

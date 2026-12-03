@@ -1,0 +1,19 @@
+# HTTPS for the application: Caddy gets and renews the certificate from Let's Encrypt.
+# It sends the client IP to the backend in X-Forwarded-For and ignores the one sent by clients.
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy backend:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

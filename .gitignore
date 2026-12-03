@@ -1,6 +1,10 @@
 # Secrets
 .env
 .env.*
+!.env.example
+
+# Database backups of the server
+backups/
 
 # Build output and dependencies
 target/

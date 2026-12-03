@@ -1,0 +1,94 @@
+# Production: Caddy (HTTPS) in front of the backend, PostgreSQL with pgvector and a daily backup.
+# Only Caddy is published; the backend and the database stay in the internal network.
+# The values come from .env, next to this file (see .env.example). See docs/deploy.md.
+name: open-finance-agentic-rag
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.0-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openfinance
+      POSTGRES_USER: openfinance
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openfinance -d openfinance"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+    logging: *logging
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/openfinance
+      DB_USER: openfinance
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      MAIL_PROVIDER: smtp
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
+      MAIL_USERNAME: ${MAIL_USERNAME:?Set MAIL_USERNAME in .env}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?Set MAIL_PASSWORD in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      OPENFINANCE_INGESTION_CRON: ${INGESTION_CRON:-0 0 3 * * *}
+      # Half of the container memory for the heap; the embedding model also needs native memory
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
+    volumes:
+      - model-cache:/models
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 2560m
+    logging: *logging
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+    mem_limit: 128m
+    logging: *logging
+
+  backup:
+    image: pgvector/pgvector:0.8.0-pg17
+    restart: unless-stopped
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+    logging: *logging
+
+volumes:
+  db-data:
+  model-cache:
+  caddy-data:
+  caddy-config:

@@ -36,6 +36,9 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       # Key of the Anthropic API, for the questions
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # Embedding model (449 MB), downloaded once
+      - model-cache:/models
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -44,3 +47,4 @@ services:
 
 volumes:
   db-data:
+  model-cache:

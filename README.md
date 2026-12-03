@@ -105,4 +105,5 @@ The report is written to `target/site/jacoco/index.html`.
 
 On Windows PowerShell, use `.\mvnw.cmd test`.
 
-See [docs/architecture.md](docs/architecture.md) for the design and its reasons.
+See [docs/architecture.md](docs/architecture.md) for the design and its reasons, and
+[docs/deploy.md](docs/deploy.md) to publish it on a server with HTTPS.

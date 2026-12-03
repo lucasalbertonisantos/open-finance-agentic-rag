@@ -1,0 +1,4 @@
+# Files used inside Linux containers keep Unix line endings on every machine
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+mvnw text eol=lf
