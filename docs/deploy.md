@@ -31,7 +31,10 @@ Prices change; check them on each page before creating anything.
 ## 3. Lightsail instance
 
 1. Lightsail > **Create instance**: Linux/Unix, **OS Only > Ubuntu 24.04 LTS**, the region closest
-   to the users that is offered, and the plan with **4 GB of memory** (x86).
+   to the users that is offered, and the plan with **4 GB of memory** (x86). New accounts may be
+   limited to smaller plans: the **2 GB** plan also works, with the memory settings of `.env.example`
+   and 4 GB of swap (next step). To grow later, take a snapshot of the instance and create a larger
+   one from it, then move the static IP to the new instance.
 2. SSH key: create a new key pair and download it, or upload the public key of your machine.
 3. After it starts, **Networking**:
    - Create a **static IP** and attach it to the instance.
@@ -45,7 +48,8 @@ Connect with `ssh -i <key> ubuntu@<static IP>`. Lightsail already accepts only k
 ```sh
 sudo apt update && sudo apt -y upgrade
 
-# 2 GB of swap: building the image needs more memory than running it
+# Swap: building the image needs more memory than running it.
+# 2G on a 4 GB server; 4G on a 2 GB server
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
@@ -157,7 +161,9 @@ UTC.
 
 ## 11. Operation
 
-- **Update**: `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+- **Update**: `git pull && docker compose -f docker-compose.prod.yml up -d --build`. On a 2 GB
+  server, stop the backend first (`docker compose -f docker-compose.prod.yml stop backend`), so the
+  build does not compete with it for memory.
 - **Logs**: `docker compose -f docker-compose.prod.yml logs -f backend`.
 - **Backups**: one file a day in `backups/` for 7 days, and in S3 under `daily/` for 30 days.
 - **Restore** a backup into an empty database:

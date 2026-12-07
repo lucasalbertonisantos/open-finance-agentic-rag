@@ -2,6 +2,7 @@
 # also copied to S3 when configured.
 # Only Caddy is published; the backend and the database stay in the internal network.
 # The values come from .env, next to this file (see .env.example). See docs/deploy.md.
+# The memory limits fit a 4 GB server by default; .env.example has the values for 2 GB.
 name: open-finance-agentic-rag
 
 x-logging: &logging
@@ -18,6 +19,8 @@ services:
       POSTGRES_DB: openfinance
       POSTGRES_USER: openfinance
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    # Small settings: the data is a few MB and the backend opens at most 10 connections
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +28,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 10
-    mem_limit: 512m
+    mem_limit: ${DB_MEMORY:-512m}
     logging: *logging
 
   backend:
@@ -44,14 +47,14 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       OPENFINANCE_INGESTION_CRON: ${INGESTION_CRON:-0 0 3 * * *}
-      # Half of the container memory for the heap; the embedding model also needs native memory
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
+      # Part of the container memory for the heap; the embedding model also needs native memory
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=${JAVA_MAX_RAM_PERCENTAGE:-50}
     volumes:
       - model-cache:/models
     depends_on:
       db:
         condition: service_healthy
-    mem_limit: 2560m
+    mem_limit: ${BACKEND_MEMORY:-2560m}
     logging: *logging
 
   caddy:
@@ -82,7 +85,7 @@ services:
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
       AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
-      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-us-east-1}
+      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-sa-east-1}
     volumes:
       - ./backups:/backups
     depends_on:
