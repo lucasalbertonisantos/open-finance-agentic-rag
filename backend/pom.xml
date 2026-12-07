@@ -106,6 +106,13 @@
 			<artifactId>jsoup</artifactId>
 			<version>${jsoup.version}</version>
 		</dependency>
+		<!-- Needed at runtime by springdoc and in the tests by Testcontainers. DJL excludes it from the
+			commons-compress that Maven chooses, so it is declared here; a test scope here would also
+			remove it from the application, because a direct declaration wins over the transitive ones -->
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-lang3</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -156,12 +163,6 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-testcontainers</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<!-- Testcontainers needs it, but DJL excludes it from the commons-compress that Maven chooses -->
-		<dependency>
-			<groupId>org.apache.commons</groupId>
-			<artifactId>commons-lang3</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
