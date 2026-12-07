@@ -8,8 +8,10 @@ set -eu
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then
-    echo "--- last lines of the backend log" >&2
-    docker logs smoke-backend 2>&1 | tail -n 100 >&2 || true
+    echo "--- backend log, without the stack frames" >&2
+    docker logs smoke-backend 2>&1 | grep -vE '^[[:space:]]+at |common frames omitted' | tail -n 80 >&2 || true
+    echo "--- health" >&2
+    curl -s http://localhost:8080/actuator/health >&2 || true
   fi
   docker rm -f smoke-backend smoke-db >/dev/null 2>&1 || true
   docker network rm smoke >/dev/null 2>&1 || true
