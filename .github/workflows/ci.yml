@@ -11,7 +11,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: backend
@@ -38,6 +38,11 @@ jobs:
 
       - name: Coverage report and minimum check
         run: ./mvnw -B -ntp jacoco:report jacoco:check
+
+      # Starts the production image against a real database, as on the server
+      - name: Smoke test of the production images
+        working-directory: .
+        run: sh .github/scripts/smoke-test.sh
 
       - name: Upload coverage report
         if: always()
