@@ -12,6 +12,7 @@ import com.openfinance.assistant.entity.Document;
 import com.openfinance.assistant.entity.DocumentChunk;
 import com.openfinance.assistant.entity.DocumentStatus;
 import com.openfinance.assistant.model.HybridSettings;
+import com.openfinance.assistant.repository.DocumentChunkRepository.NeighborPart;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -51,6 +52,38 @@ class DocumentChunkRepositoryTests {
 	private Document active;
 
 	private Document planned;
+
+	/**
+	 * Checks that the other parts of a split section next to a passage are found, and not the
+	 * parts of another section nor anything for a section in one piece; and that the searches
+	 * give the id and position of each passage.
+	 */
+	@Test
+	void findsTheOtherPartsOfASplitSection() {
+		DocumentChunk first = chunks.save(chunk(active, 0, "Art. 1º (part 1 of 3)", "Primeira parte.", unit(0)));
+		DocumentChunk second = chunks.save(chunk(active, 1, "Art. 1º (part 2 of 3)", "Segunda parte.", unit(1)));
+		DocumentChunk third = chunks.save(chunk(active, 2, "Art. 1º (part 3 of 3)", "Terceira parte.", unit(2)));
+		chunks.save(chunk(active, 3, "Art. 2º (part 1 of 2)", "Outro artigo.", unit(3)));
+		DocumentChunk whole = chunks.save(chunk(active, 5, "Art. 3º", "Artigo inteiro.", unit(0)));
+		chunks.flush();
+
+		assertThat(chunks.findNeighborParts(unit(0), List.of(second.getId()), 1))
+			.extracting(NeighborPart::getNeighborOf, NeighborPart::getSection, NeighborPart::getPosition)
+			.containsExactly(tuple(second.getId(), "Art. 1º (part 1 of 3)", 0),
+					tuple(second.getId(), "Art. 1º (part 3 of 3)", 2));
+		assertThat(chunks.findNeighborParts(unit(0), List.of(third.getId(), whole.getId()), 1))
+			.extracting(NeighborPart::getSection)
+			.containsExactly("Art. 1º (part 2 of 3)");
+		assertThat(chunks.findNeighborParts(unit(0), List.of(first.getId()), 2))
+			.extracting(NeighborPart::getPosition)
+			.containsExactly(1, 2);
+
+		DocumentChunkRepository.NearestPassage closest = chunks.findNearestPassages(unit(1), 1).getFirst();
+		assertThat(closest.getId()).isEqualTo(second.getId());
+		assertThat(closest.getPosition()).isEqualTo(1);
+		assertThat(chunks.findHybridPassages(unit(1), "segunda", 1, EVERY_WORD).getFirst().getId())
+			.isEqualTo(second.getId());
+	}
 
 	/** Hybrid search with every word of the question, full weight and no length compensation. */
 	private static final HybridSettings EVERY_WORD = new HybridSettings(50, 60, 1.0, 1.0, 0);

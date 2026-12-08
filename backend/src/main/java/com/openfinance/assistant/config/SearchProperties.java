@@ -16,8 +16,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *        about the subject and are left out (a simple inverse document frequency)
  * @param keywordNormalization how {@code ts_rank_cd} compensates the length of the passages:
  *        0 none, 1 divides by 1 + the logarithm of the length, 2 by the length
+ * @param neighborParts parts of a split section taken before and after each passage sent to the
+ *        model, so the facts that continue in the next part are not lost; 0 turns it off
+ * @param maxExtraParts largest number of such parts added to the passages of a question
  */
 @ConfigurationProperties("openfinance.search")
 public record SearchProperties(SearchMode mode, int candidates, int rrfK, double keywordWeight,
-		double maxTermFrequency, int keywordNormalization) {
+		double maxTermFrequency, int keywordNormalization, int neighborParts, int maxExtraParts) {
 }

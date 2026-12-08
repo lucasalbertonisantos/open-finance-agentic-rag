@@ -1,5 +1,6 @@
 package com.openfinance.assistant.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.StringJoiner;
 
@@ -93,7 +94,8 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 	 * @return the passages, closest first
 	 */
 	@Query(value = """
-			SELECT document.code AS "documentCode", document.name AS "documentName",
+			SELECT chunk.id AS "id", chunk.position AS "position",
+			       document.code AS "documentCode", document.name AS "documentName",
 			       document.version AS "version", chunk.section AS "section", chunk.text AS "text",
 			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance",
 			       CAST(ROW_NUMBER() OVER (ORDER BY chunk.embedding <=> CAST(:embedding AS vector)) AS INTEGER)
@@ -195,7 +197,8 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 			    FROM by_vector
 			    FULL OUTER JOIN by_keywords ON by_keywords.id = by_vector.id
 			)
-			SELECT document.code AS "documentCode", document.name AS "documentName",
+			SELECT chunk.id AS "id", chunk.position AS "position",
+			       document.code AS "documentCode", document.name AS "documentName",
 			       document.version AS "version", chunk.section AS "section", chunk.text AS "text",
 			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance",
 			       CAST(fused.vector_rank AS INTEGER) AS "vectorRank",
@@ -217,6 +220,20 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 	 * {@link #findHybridPassages(float[], String, int, HybridSettings)}.
 	 */
 	interface NearestPassage {
+
+		/**
+		 * Gives the id of the chunk.
+		 *
+		 * @return the id
+		 */
+		Long getId();
+
+		/**
+		 * Gives the order of the chunk in its document.
+		 *
+		 * @return the position, from 0
+		 */
+		Integer getPosition();
 
 		/**
 		 * Gives the code of the document.
@@ -275,6 +292,63 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 		Integer getKeywordRank();
 
 	}
+
+	/**
+	 * A part of a split section next to a passage found, read by the projection.
+	 */
+	interface NeighborPart extends NearestPassage {
+
+		/**
+		 * Gives the id of the passage found whose section this part belongs to.
+		 *
+		 * @return the id of the passage found
+		 */
+		Long getNeighborOf();
+
+	}
+
+	/**
+	 * Finds the other parts of the sections split in parts, next to the passages found: a long
+	 * section is split in parts, and the facts of a question may be in a part that the search did
+	 * not choose. Sections in one piece have no other part.
+	 *
+	 * @param embedding normalized embedding of the question, for the distance of each part
+	 * @param ids ids of the passages found
+	 * @param partsAround parts taken before and after each passage found
+	 * @return the parts, by passage found and position, without the passages found themselves
+	 */
+	default List<NeighborPart> findNeighborParts(float[] embedding, Collection<Long> ids, int partsAround) {
+		return findNeighborPartsToVector(toVectorText(embedding), ids, partsAround);
+	}
+
+	/**
+	 * Finds the other parts of split sections with the embedding written as pgvector text. The
+	 * parts of a section are next to each other in the document and share the section label
+	 * before {@code " (part "}.
+	 *
+	 * @param embedding embedding written as {@code [0.1,0.2,...]}
+	 * @param ids ids of the passages found
+	 * @param partsAround parts taken before and after each passage found
+	 * @return the parts, by passage found and position
+	 */
+	@Query(value = """
+			SELECT chosen.id AS "neighborOf", chunk.id AS "id", chunk.position AS "position",
+			       document.code AS "documentCode", document.name AS "documentName",
+			       document.version AS "version", chunk.section AS "section", chunk.text AS "text",
+			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance",
+			       CAST(NULL AS INTEGER) AS "vectorRank",
+			       CAST(NULL AS INTEGER) AS "keywordRank"
+			FROM document_chunk chosen
+			JOIN document_chunk chunk ON chunk.document_id = chosen.document_id
+			    AND chunk.position BETWEEN chosen.position - :partsAround AND chosen.position + :partsAround
+			    AND chunk.id <> chosen.id
+			    AND split_part(chunk.section, ' (part ', 1) = split_part(chosen.section, ' (part ', 1)
+			JOIN document ON document.id = chunk.document_id
+			WHERE chosen.id IN (:ids) AND chosen.section LIKE '% (part %'
+			ORDER BY chosen.id, chunk.position
+			""", nativeQuery = true)
+	List<NeighborPart> findNeighborPartsToVector(@Param("embedding") String embedding,
+			@Param("ids") Collection<Long> ids, @Param("partsAround") int partsAround);
 
 	/**
 	 * Writes an embedding in the text format of pgvector, such as {@code [0.1,0.2]}.
