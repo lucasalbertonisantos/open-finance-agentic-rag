@@ -19,6 +19,7 @@ import com.openfinance.assistant.exception.ServiceLimitReachedException;
 import com.openfinance.assistant.model.Passage;
 import com.openfinance.assistant.model.QueryCapacity;
 import com.openfinance.assistant.model.ScoredPassage;
+import com.openfinance.assistant.model.SearchMode;
 import com.openfinance.assistant.model.SearchResult;
 import com.openfinance.assistant.model.UsagePeriod;
 import com.openfinance.assistant.service.PassageSearchService;
@@ -131,8 +132,9 @@ class AdminControllerTest {
 	void searchesPassagesWithoutAskingTheModel() throws Exception {
 		Passage consent = new Passage("RES_CONJ_1", "Resolução Conjunta nº 1/2020", "v10", "Art. 10",
 				"O consentimento deve ter prazo de validade.");
-		when(search.search("Qual o prazo?")).thenReturn(new SearchResult(List.of(new ScoredPassage(consent, 0.875))));
-		when(search.search("Qual o prazo?", 20)).thenReturn(new SearchResult(List.of()));
+		when(search.search("Qual o prazo?", null, null))
+			.thenReturn(new SearchResult(List.of(new ScoredPassage(consent, 0.875, 3, 1))));
+		when(search.search("Qual o prazo?", 20, SearchMode.VECTOR)).thenReturn(new SearchResult(List.of()));
 
 		mvc.perform(post("/api/admin/search").with(admin())
 			.contentType(MediaType.APPLICATION_JSON)
@@ -145,11 +147,13 @@ class AdminControllerTest {
 			.andExpect(jsonPath("$[0].version").value("v10"))
 			.andExpect(jsonPath("$[0].section").value("Art. 10"))
 			.andExpect(jsonPath("$[0].similarity").value(0.875))
+			.andExpect(jsonPath("$[0].vectorRank").value(3))
+			.andExpect(jsonPath("$[0].keywordRank").value(1))
 			.andExpect(jsonPath("$[0].text").value("O consentimento deve ter prazo de validade."));
 		mvc.perform(post("/api/admin/search").with(admin())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
-					{"question": "Qual o prazo?", "limit": 20}
+					{"question": "Qual o prazo?", "limit": 20, "mode": "VECTOR"}
 					"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$").isEmpty());
@@ -175,6 +179,11 @@ class AdminControllerTest {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
 					{"question": "Qual o prazo?", "limit": 51}
+					""")).andExpect(status().isBadRequest());
+		mvc.perform(post("/api/admin/search").with(admin())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo?", "mode": "KEYWORDS"}
 					""")).andExpect(status().isBadRequest());
 	}
 

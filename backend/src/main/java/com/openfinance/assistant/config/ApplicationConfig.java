@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 @EnableConfigurationProperties({ UserProperties.class, UsageProperties.class, AnswerProperties.class,
-		MailProperties.class })
+		MailProperties.class, SearchProperties.class })
 public class ApplicationConfig {
 
 	/**

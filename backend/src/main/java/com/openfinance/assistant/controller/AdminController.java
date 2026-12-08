@@ -73,12 +73,16 @@ public class AdminController {
 	 * @return the passages, closest first, with their similarity
 	 */
 	@Operation(summary = "Search passages without asking the model",
-			description = "Returns the passages of the active documents closest to the question, with their similarity. "
-					+ "The model is not called and nothing is counted.")
+			description = "Returns the passages of the active documents for the question, with their similarity and "
+					+ "their place in the search by embeddings and by keywords. The mode is HYBRID or VECTOR; empty uses "
+					+ "the configured one. The model is not called and nothing is counted.")
 	@PostMapping("/search")
 	public List<PassageResponse> search(@Valid @RequestBody SearchRequest body) {
-		var found = body.limit() == null ? search.search(body.question()) : search.search(body.question(), body.limit());
-		return found.results().stream().map(PassageResponse::of).toList();
+		return search.search(body.question(), body.limit(), body.mode())
+			.results()
+			.stream()
+			.map(PassageResponse::of)
+			.toList();
 	}
 
 }

@@ -2,6 +2,7 @@ package com.openfinance.assistant.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
@@ -185,6 +186,70 @@ class DocumentChunkRepositoryTests {
 		assertThat(nearest.get(0).getVersion()).isNotBlank();
 		assertThat(nearest.get(0).getText()).isNotBlank();
 		assertThat(chunks.findNearestPassages(unit(0), 1)).hasSize(1);
+	}
+
+	/**
+	 * Checks the hybrid search: the keywords are found without accents and joined with OR, a
+	 * passage in both lists comes first, the documents that are not active are left out, and
+	 * a question of common words keeps the vector list.
+	 */
+	@Test
+	void combinesTheVectorAndTheKeywordSearches() {
+		DocumentChunk closest = chunks.save(chunk(active, 0, "Art. 1º", "O cliente deve dar consentimento.", unit(0)));
+		DocumentChunk both = chunks.save(chunk(active, 1, "Art. 2º", "As tarifas das contas são informadas.",
+				mix(0, 1, 0.8f)));
+		DocumentChunk keywordOnly = chunks.save(chunk(active, 2, "Art. 3º", "As transações e as cifras usadas.",
+				unit(5)));
+		chunks.save(chunk(planned, 0, "Art. 9º", "As tarifas e as transações do documento planejado.", unit(0)));
+		chunks.flush();
+
+		List<DocumentChunkRepository.NearestPassage> found = chunks.findHybridPassages(unit(0),
+				"Quais tarifas e transacoes?", 8, 50, 60);
+
+		assertThat(found).extracting(DocumentChunkRepository.NearestPassage::getSection)
+			.containsExactly(both.getSection(), keywordOnly.getSection(), closest.getSection());
+		assertThat(found.get(0).getVectorRank()).isEqualTo(2);
+		assertThat(found.get(0).getKeywordRank()).isNotNull();
+		assertThat(found.get(1).getVectorRank()).isEqualTo(3);
+		assertThat(found.get(1).getKeywordRank()).isNotNull();
+		assertThat(found.get(2).getVectorRank()).isEqualTo(1);
+		assertThat(found.get(2).getKeywordRank()).isNull();
+		assertThat(found.get(2).getDistance()).isCloseTo(0.0, within(1e-6));
+
+		assertThat(chunks.findHybridPassages(unit(0), "o que é?", 8, 50, 60))
+			.extracting(DocumentChunkRepository.NearestPassage::getKeywordRank)
+			.containsOnlyNulls()
+			.hasSize(3);
+		assertThat(chunks.findHybridPassages(unit(0), "tarifas", 1, 50, 60)).hasSize(1);
+	}
+
+	/**
+	 * Checks that the vector search gives the place of each passage and no keyword place.
+	 */
+	@Test
+	void givesThePlacesOfTheVectorSearch() {
+		chunks.save(chunk(active, 0, unit(1)));
+		chunks.save(chunk(active, 1, unit(0)));
+		chunks.flush();
+
+		assertThat(chunks.findNearestPassages(unit(0), 8))
+			.extracting(DocumentChunkRepository.NearestPassage::getVectorRank,
+					DocumentChunkRepository.NearestPassage::getKeywordRank)
+			.containsExactly(tuple(1, null), tuple(2, null));
+	}
+
+	/**
+	 * Creates a chunk with a section and a text.
+	 *
+	 * @param document document of the chunk
+	 * @param position order of the chunk
+	 * @param section section of the chunk
+	 * @param text text of the chunk
+	 * @param embedding embedding of the chunk
+	 * @return the chunk
+	 */
+	private DocumentChunk chunk(Document document, int position, String section, String text, float[] embedding) {
+		return new DocumentChunk(document, position, section, text, 12, embedding);
 	}
 
 	/**

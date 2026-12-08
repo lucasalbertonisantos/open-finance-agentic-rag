@@ -94,7 +94,10 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 	@Query(value = """
 			SELECT document.code AS "documentCode", document.name AS "documentName",
 			       document.version AS "version", chunk.section AS "section", chunk.text AS "text",
-			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance"
+			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance",
+			       CAST(ROW_NUMBER() OVER (ORDER BY chunk.embedding <=> CAST(:embedding AS vector)) AS INTEGER)
+			           AS "vectorRank",
+			       CAST(NULL AS INTEGER) AS "keywordRank"
 			FROM document_chunk chunk
 			JOIN document ON document.id = chunk.document_id
 			WHERE document.status = 'ACTIVE'
@@ -105,7 +108,86 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 			@Param("limit") int limit);
 
 	/**
-	 * A passage found by {@link #findNearestPassages(float[], int)}.
+	 * Finds the passages of active documents by the hybrid search: the closest by embedding and
+	 * the ones with the most words of the question, the two lists combined by Reciprocal Rank
+	 * Fusion. A passage in both lists comes before one in a single list.
+	 *
+	 * @param embedding normalized embedding of the question
+	 * @param question text of the question, for the keyword search
+	 * @param limit largest number of passages
+	 * @param candidates passages taken from each list before combining them
+	 * @param rrfK constant of the fusion: each list adds {@code 1 / (rrfK + rank)}
+	 * @return the passages, best first
+	 */
+	default List<NearestPassage> findHybridPassages(float[] embedding, String question, int limit, int candidates,
+			int rrfK) {
+		return findHybridPassagesToVector(toVectorText(embedding), question, limit, candidates, rrfK);
+	}
+
+	/**
+	 * Runs the hybrid search with the embedding written as pgvector text.
+	 * <p>
+	 * The words of the question are joined with OR: with AND, as {@code plainto_tsquery} does, a
+	 * question of ten words would need all of them in the same passage. A question made only of
+	 * common words, such as "o que é", finds nothing by keywords and keeps the vector list.
+	 *
+	 * @param embedding embedding written as {@code [0.1,0.2,...]}
+	 * @param question text of the question
+	 * @param limit largest number of passages
+	 * @param candidates passages taken from each list
+	 * @param rrfK constant of the fusion
+	 * @return the passages, best first
+	 */
+	@Query(value = """
+			WITH terms AS (
+			    SELECT CAST(replace(CAST(plainto_tsquery('portuguese_unaccent', :question) AS TEXT), '&', '|')
+			               AS tsquery) AS query
+			),
+			by_vector AS (
+			    SELECT chunk.id,
+			           ROW_NUMBER() OVER (ORDER BY chunk.embedding <=> CAST(:embedding AS vector)) AS rank
+			    FROM document_chunk chunk
+			    JOIN document ON document.id = chunk.document_id
+			    WHERE document.status = 'ACTIVE'
+			    ORDER BY chunk.embedding <=> CAST(:embedding AS vector)
+			    LIMIT :candidates
+			),
+			by_keywords AS (
+			    SELECT chunk.id,
+			           ROW_NUMBER() OVER (ORDER BY ts_rank_cd(chunk.search_vector, terms.query) DESC, chunk.id) AS rank
+			    FROM document_chunk chunk
+			    JOIN document ON document.id = chunk.document_id
+			    CROSS JOIN terms
+			    WHERE document.status = 'ACTIVE' AND chunk.search_vector @@ terms.query
+			    ORDER BY rank
+			    LIMIT :candidates
+			),
+			fused AS (
+			    SELECT COALESCE(by_vector.id, by_keywords.id) AS id,
+			           by_vector.rank AS vector_rank,
+			           by_keywords.rank AS keyword_rank,
+			           COALESCE(1.0 / (:rrfK + by_vector.rank), 0) + COALESCE(1.0 / (:rrfK + by_keywords.rank), 0) AS score
+			    FROM by_vector
+			    FULL OUTER JOIN by_keywords ON by_keywords.id = by_vector.id
+			)
+			SELECT document.code AS "documentCode", document.name AS "documentName",
+			       document.version AS "version", chunk.section AS "section", chunk.text AS "text",
+			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance",
+			       CAST(fused.vector_rank AS INTEGER) AS "vectorRank",
+			       CAST(fused.keyword_rank AS INTEGER) AS "keywordRank"
+			FROM fused
+			JOIN document_chunk chunk ON chunk.id = fused.id
+			JOIN document ON document.id = chunk.document_id
+			ORDER BY fused.score DESC, fused.vector_rank NULLS LAST, fused.keyword_rank
+			LIMIT :limit
+			""", nativeQuery = true)
+	List<NearestPassage> findHybridPassagesToVector(@Param("embedding") String embedding,
+			@Param("question") String question, @Param("limit") int limit, @Param("candidates") int candidates,
+			@Param("rrfK") int rrfK);
+
+	/**
+	 * A passage found by {@link #findNearestPassages(float[], int)} or
+	 * {@link #findHybridPassages(float[], String, int, int, int)}.
 	 */
 	interface NearestPassage {
 
@@ -150,6 +232,20 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 		 * @return the distance, from 0 (same direction) to 2
 		 */
 		Double getDistance();
+
+		/**
+		 * Gives the place of the passage in the search by embeddings.
+		 *
+		 * @return the place, from 1, or {@code null} if not among the candidates
+		 */
+		Integer getVectorRank();
+
+		/**
+		 * Gives the place of the passage in the search by keywords.
+		 *
+		 * @return the place, from 1, or {@code null} if not found by keywords
+		 */
+		Integer getKeywordRank();
 
 	}
 

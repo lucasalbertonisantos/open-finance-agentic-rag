@@ -1,13 +1,20 @@
 package com.openfinance.assistant.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 
 import com.openfinance.assistant.AnswerFixtures;
+import com.openfinance.assistant.config.SearchProperties;
 import com.openfinance.assistant.model.ScoredPassage;
+import com.openfinance.assistant.model.SearchMode;
 import com.openfinance.assistant.model.SearchResult;
 import com.openfinance.assistant.repository.DocumentChunkRepository;
 import com.openfinance.assistant.repository.DocumentChunkRepository.NearestPassage;
@@ -18,47 +25,60 @@ import org.junit.jupiter.api.Test;
  */
 class PassageSearchServiceTest {
 
+	private static final String QUESTION = "Qual o prazo?";
+
+	private final float[] embedding = { 0.6f, 0.8f };
+
 	private final EmbeddingService embeddings = mock(EmbeddingService.class);
 
 	private final DocumentChunkRepository chunks = mock(DocumentChunkRepository.class);
 
 	private final PassageSearchService service = new PassageSearchService(embeddings, chunks,
-			AnswerFixtures.properties());
+			AnswerFixtures.properties(), new SearchProperties(SearchMode.HYBRID, 50, 60));
 
 	/**
-	 * Checks that the question is embedded as a query, the closest chunks become passages and
-	 * each distance becomes a similarity.
+	 * Checks that, by default, the hybrid search runs with the configured settings, and that the
+	 * passages keep their distance as a similarity and their places in each search.
 	 */
 	@Test
-	void findsTheClosestPassages() {
-		float[] embedding = { 0.6f, 0.8f };
-		when(embeddings.embedQuery("Qual o prazo?")).thenReturn(embedding);
-		NearestPassage found = mock(NearestPassage.class);
-		when(found.getDocumentCode()).thenReturn("RES_CONJ_1");
-		when(found.getDocumentName()).thenReturn("Resolução Conjunta nº 1/2020");
-		when(found.getVersion()).thenReturn("v10");
-		when(found.getSection()).thenReturn("Art. 10");
-		when(found.getText()).thenReturn("O consentimento deve ter prazo de validade compatível com as finalidades.");
-		when(found.getDistance()).thenReturn(0.125);
-		when(chunks.findNearestPassages(embedding, 8)).thenReturn(List.of(found));
+	void usesTheHybridSearchByDefault() {
+		when(embeddings.embedQuery(QUESTION)).thenReturn(embedding);
+		NearestPassage found = consent(0.125, 3, 1);
+		when(chunks.findHybridPassages(embedding, QUESTION, 8, 50, 60)).thenReturn(List.of(found));
 
-		SearchResult result = service.search("Qual o prazo?");
+		SearchResult result = service.search(QUESTION);
 
-		assertThat(result.results()).containsExactly(new ScoredPassage(AnswerFixtures.CONSENT, 0.875));
+		assertThat(result.results()).containsExactly(new ScoredPassage(AnswerFixtures.CONSENT, 0.875, 3, 1));
 		assertThat(result.passages()).containsExactly(AnswerFixtures.CONSENT);
-		assertThat(result.bestSimilarity()).isEqualTo(0.875);
+		verify(chunks, never()).findNearestPassages(any(), anyInt());
 	}
 
 	/**
-	 * Checks that the number of passages can be chosen.
+	 * Checks that the vector search can be chosen, with a chosen number of passages.
 	 */
 	@Test
-	void findsTheChosenNumberOfPassages() {
-		float[] embedding = { 1f, 0f };
-		when(embeddings.embedQuery("Qual o prazo?")).thenReturn(embedding);
-		when(chunks.findNearestPassages(embedding, 20)).thenReturn(List.of());
+	void usesTheVectorSearchWhenChosen() {
+		when(embeddings.embedQuery(QUESTION)).thenReturn(embedding);
+		NearestPassage found = consent(0.125, 1, null);
+		when(chunks.findNearestPassages(embedding, 20)).thenReturn(List.of(found));
 
-		assertThat(service.search("Qual o prazo?", 20).results()).isEmpty();
+		SearchResult result = service.search(QUESTION, 20, SearchMode.VECTOR);
+
+		assertThat(result.results()).containsExactly(new ScoredPassage(AnswerFixtures.CONSENT, 0.875, 1, null));
+		verify(chunks, never()).findHybridPassages(any(), anyString(), anyInt(), anyInt(), anyInt());
+	}
+
+	/**
+	 * Checks that each list gives at least as many candidates as the passages asked.
+	 */
+	@Test
+	void takesEnoughCandidatesForTheLimit() {
+		PassageSearchService few = new PassageSearchService(embeddings, chunks, AnswerFixtures.properties(),
+				new SearchProperties(SearchMode.HYBRID, 10, 60));
+		when(embeddings.embedQuery(QUESTION)).thenReturn(embedding);
+		when(chunks.findHybridPassages(embedding, QUESTION, 30, 30, 60)).thenReturn(List.of());
+
+		assertThat(few.search(QUESTION, 30, null).results()).isEmpty();
 	}
 
 	/**
@@ -66,14 +86,45 @@ class PassageSearchServiceTest {
 	 */
 	@Test
 	void findsNothingWithoutActiveDocuments() {
-		float[] embedding = { 1f, 0f };
-		when(embeddings.embedQuery("Qual o prazo?")).thenReturn(embedding);
-		when(chunks.findNearestPassages(embedding, 8)).thenReturn(List.of());
+		when(embeddings.embedQuery(QUESTION)).thenReturn(embedding);
+		when(chunks.findHybridPassages(embedding, QUESTION, 8, 50, 60)).thenReturn(List.of());
 
-		SearchResult result = service.search("Qual o prazo?");
+		SearchResult result = service.search(QUESTION);
 
 		assertThat(result.passages()).isEmpty();
 		assertThat(result.bestSimilarity()).isNull();
+	}
+
+	/**
+	 * Checks that the best similarity is the largest one, not the one of the first passage.
+	 */
+	@Test
+	void givesTheLargestSimilarity() {
+		SearchResult result = new SearchResult(List.of(new ScoredPassage(AnswerFixtures.CONSENT, 0.80),
+				new ScoredPassage(AnswerFixtures.API, 0.90)));
+
+		assertThat(result.bestSimilarity()).isEqualTo(0.90);
+	}
+
+	/**
+	 * Mocks the passage of the consent found by the database.
+	 *
+	 * @param distance cosine distance to the question
+	 * @param vectorRank place in the search by embeddings
+	 * @param keywordRank place in the search by keywords
+	 * @return the passage
+	 */
+	private NearestPassage consent(double distance, Integer vectorRank, Integer keywordRank) {
+		NearestPassage found = mock(NearestPassage.class);
+		when(found.getDocumentCode()).thenReturn("RES_CONJ_1");
+		when(found.getDocumentName()).thenReturn("Resolução Conjunta nº 1/2020");
+		when(found.getVersion()).thenReturn("v10");
+		when(found.getSection()).thenReturn("Art. 10");
+		when(found.getText()).thenReturn("O consentimento deve ter prazo de validade compatível com as finalidades.");
+		when(found.getDistance()).thenReturn(distance);
+		when(found.getVectorRank()).thenReturn(vectorRank);
+		when(found.getKeywordRank()).thenReturn(keywordRank);
+		return found;
 	}
 
 }

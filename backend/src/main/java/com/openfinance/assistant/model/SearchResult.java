@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Passages found for a question.
  *
- * @param results passages with their similarity, closest first
+ * @param results passages with their similarity, in the order of the search
  */
 public record SearchResult(List<ScoredPassage> results) {
 
@@ -19,12 +19,13 @@ public record SearchResult(List<ScoredPassage> results) {
 	}
 
 	/**
-	 * Gives the similarity of the closest passage.
+	 * Gives the largest similarity among the passages. In the hybrid search the first passage is
+	 * not always the most similar.
 	 *
 	 * @return the similarity, or {@code null} when there are no passages
 	 */
 	public Double bestSimilarity() {
-		return results.isEmpty() ? null : results.getFirst().similarity();
+		return results.stream().map(ScoredPassage::similarity).max(Double::compare).orElse(null);
 	}
 
 }
