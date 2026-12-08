@@ -24,6 +24,7 @@ import com.openfinance.assistant.exception.ServiceLimitReachedException;
 import com.openfinance.assistant.exception.UnsupportedModelException;
 import com.openfinance.assistant.model.Answer;
 import com.openfinance.assistant.model.AnswerCitation;
+import com.openfinance.assistant.model.TokenUsage;
 import com.openfinance.assistant.service.QuestionService;
 import com.openfinance.assistant.service.UsageLimitService;
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,7 @@ class QuestionControllerTest {
 	@Test
 	void answersWithTheModelAndTheCitations() throws Exception {
 		when(questions.ask(7, "127.0.0.1", QUESTION, null)).thenReturn(new Answer("O prazo deve ser compatível.",
-				SONNET, List.of(new AnswerCitation(CONSENT, "prazo de validade")), false));
+				SONNET, List.of(new AnswerCitation(CONSENT, "prazo de validade")), false, new TokenUsage(1200, 300)));
 
 		ask("""
 				{"question": "Qual o prazo de validade de um consentimento?"}
@@ -75,9 +76,29 @@ class QuestionControllerTest {
 			.andExpect(jsonPath("$.citations[0].documentName").value("Resolução Conjunta nº 1/2020"))
 			.andExpect(jsonPath("$.citations[0].version").value("v10"))
 			.andExpect(jsonPath("$.citations[0].section").value("Art. 10"))
-			.andExpect(jsonPath("$.citations[0].citedText").value("prazo de validade"));
+			.andExpect(jsonPath("$.citations[0].citedText").value("prazo de validade"))
+			.andExpect(jsonPath("$.usage").doesNotExist());
 
 		verify(usage, never()).checkOther(anyLong());
+	}
+
+	/**
+	 * Checks that an administrator also sees the tokens used.
+	 */
+	@Test
+	void showsTheTokensToAnAdministrator() throws Exception {
+		when(questions.ask(1, "127.0.0.1", QUESTION, null))
+			.thenReturn(new Answer("O prazo deve ser compatível.", SONNET, List.of(), false, new TokenUsage(1200, 300)));
+
+		mvc.perform(post("/api/questions")
+			.with(jwt().jwt(token -> token.subject("1").claim(SecurityConfig.ROLES_CLAIM, List.of("ADMIN"))))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo de validade de um consentimento?"}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.usage.inputTokens").value(1200))
+			.andExpect(jsonPath("$.usage.outputTokens").value(300));
 	}
 
 	/**

@@ -162,19 +162,29 @@ class DocumentChunkRepositoryTests {
 	}
 
 	/**
-	 * Checks the distance to the closest chunk of the active documents, and that it is empty
-	 * when no document is active.
+	 * Checks that the passages of the active documents come closest first, with their document
+	 * and distance, and that there are none when no document is active.
 	 */
 	@Test
-	void calculatesTheDistanceToTheClosestChunk() {
-		assertThat(chunks.findSmallestDistance(unit(0))).isNull();
+	void findsTheClosestPassagesWithTheirDistance() {
+		assertThat(chunks.findNearestPassages(unit(0), 8)).isEmpty();
 
 		chunks.save(chunk(active, 0, unit(1)));
+		chunks.save(chunk(active, 1, unit(0)));
 		chunks.save(chunk(planned, 0, unit(0)));
 		chunks.flush();
 
-		assertThat(chunks.findSmallestDistance(unit(1))).isCloseTo(0.0, within(1e-6));
-		assertThat(chunks.findSmallestDistance(unit(0))).isCloseTo(1.0, within(1e-6));
+		List<DocumentChunkRepository.NearestPassage> nearest = chunks.findNearestPassages(unit(0), 8);
+
+		assertThat(nearest).hasSize(2);
+		assertThat(nearest).extracting(DocumentChunkRepository.NearestPassage::getDocumentCode)
+			.containsOnly("RES_CONJ_1");
+		assertThat(nearest.get(0).getDistance()).isCloseTo(0.0, within(1e-6));
+		assertThat(nearest.get(1).getDistance()).isCloseTo(1.0, within(1e-6));
+		assertThat(nearest.get(0).getDocumentName()).isNotBlank();
+		assertThat(nearest.get(0).getVersion()).isNotBlank();
+		assertThat(nearest.get(0).getText()).isNotBlank();
+		assertThat(chunks.findNearestPassages(unit(0), 1)).hasSize(1);
 	}
 
 	/**

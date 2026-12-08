@@ -1,7 +1,11 @@
 package com.openfinance.assistant.controller;
 
 import com.openfinance.assistant.dto.AnswerResponse;
+import java.util.List;
+
+import com.openfinance.assistant.config.SecurityConfig;
 import com.openfinance.assistant.dto.QuestionRequest;
+import com.openfinance.assistant.entity.UserRole;
 import com.openfinance.assistant.service.QuestionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,7 +36,8 @@ public class QuestionController {
 	 * @param jwt access token
 	 * @param body question and, for administrators, the model
 	 * @param request current request, for the IP
-	 * @return the answer, the model that answered and the citations
+	 * @return the answer, the model that answered and the citations; for administrators, also
+	 *         the tokens used
 	 */
 	@Operation(summary = "Ask a question",
 			description = "Answers from the passages of the active documents, citing them. The response always tells "
@@ -41,7 +46,18 @@ public class QuestionController {
 	public AnswerResponse ask(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody QuestionRequest body,
 			HttpServletRequest request) {
 		return AnswerResponse.of(questions.ask(Long.parseLong(jwt.getSubject()), request.getRemoteAddr(),
-				body.question(), body.model()));
+				body.question(), body.model()), isAdmin(jwt));
+	}
+
+	/**
+	 * Checks whether the access token belongs to an administrator.
+	 *
+	 * @param jwt access token
+	 * @return {@code true} if it has the administrator role
+	 */
+	private static boolean isAdmin(Jwt jwt) {
+		List<String> roles = jwt.getClaimAsStringList(SecurityConfig.ROLES_CLAIM);
+		return roles != null && roles.contains(UserRole.ADMIN.name());
 	}
 
 }

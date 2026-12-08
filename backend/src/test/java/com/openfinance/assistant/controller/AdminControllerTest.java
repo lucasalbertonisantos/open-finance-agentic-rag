@@ -4,18 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import com.openfinance.assistant.config.SecurityConfig;
 import com.openfinance.assistant.dto.ErrorResponse;
 import com.openfinance.assistant.entity.ReleaseScope;
 import com.openfinance.assistant.exception.ServiceLimitReachedException;
+import com.openfinance.assistant.model.Passage;
 import com.openfinance.assistant.model.QueryCapacity;
+import com.openfinance.assistant.model.ScoredPassage;
+import com.openfinance.assistant.model.SearchResult;
 import com.openfinance.assistant.model.UsagePeriod;
+import com.openfinance.assistant.service.PassageSearchService;
 import com.openfinance.assistant.service.UsageLimitService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +51,9 @@ class AdminControllerTest {
 
 	@MockitoBean
 	private UsageLimitService usage;
+
+	@MockitoBean
+	private PassageSearchService search;
 
 	/**
 	 * Checks that the administration needs the administrator role.
@@ -111,6 +120,61 @@ class AdminControllerTest {
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
 		assertThat(response.getBody().error()).isEqualTo("SERVICE_LIMIT_REACHED");
+	}
+
+	/**
+	 * Checks the search of passages: the configured number by default, or the chosen one, with
+	 * the similarity of each passage.
+	 */
+	@Test
+	void searchesPassagesWithoutAskingTheModel() throws Exception {
+		Passage consent = new Passage("RES_CONJ_1", "Resolução Conjunta nº 1/2020", "v10", "Art. 10",
+				"O consentimento deve ter prazo de validade.");
+		when(search.search("Qual o prazo?")).thenReturn(new SearchResult(List.of(new ScoredPassage(consent, 0.875))));
+		when(search.search("Qual o prazo?", 20)).thenReturn(new SearchResult(List.of()));
+
+		mvc.perform(post("/api/admin/search").with(admin())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo?"}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].document").value("RES_CONJ_1"))
+			.andExpect(jsonPath("$[0].documentName").value("Resolução Conjunta nº 1/2020"))
+			.andExpect(jsonPath("$[0].version").value("v10"))
+			.andExpect(jsonPath("$[0].section").value("Art. 10"))
+			.andExpect(jsonPath("$[0].similarity").value(0.875))
+			.andExpect(jsonPath("$[0].text").value("O consentimento deve ter prazo de validade."));
+		mvc.perform(post("/api/admin/search").with(admin())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo?", "limit": 20}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$").isEmpty());
+	}
+
+	/**
+	 * Checks that the search needs the administrator role, a question and a valid number of
+	 * passages.
+	 */
+	@Test
+	void validatesTheSearch() throws Exception {
+		mvc.perform(post("/api/admin/search").with(jwt().jwt(token -> token.subject("7")))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo?"}
+					""")).andExpect(status().isForbidden());
+		mvc.perform(post("/api/admin/search").with(admin())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": " "}
+					""")).andExpect(status().isBadRequest());
+		mvc.perform(post("/api/admin/search").with(admin())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo?", "limit": 51}
+					""")).andExpect(status().isBadRequest());
 	}
 
 	/**

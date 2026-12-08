@@ -73,33 +73,85 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 	List<DocumentChunk> findNearestToVector(@Param("embedding") String embedding, @Param("limit") int limit);
 
 	/**
-	 * Calculates the cosine distance between an embedding and the closest chunk of the active
-	 * documents.
+	 * Finds the passages of active documents closest to an embedding, with their distance, in
+	 * one query.
 	 *
 	 * @param embedding normalized embedding, usually of a question
-	 * @return the distance, from 0 (same direction) to 2, or {@code null} if no document is
-	 *         active
+	 * @param limit largest number of passages
+	 * @return the passages, closest first
 	 */
-	default Double findSmallestDistance(float[] embedding) {
-		return findSmallestDistanceToVector(toVectorText(embedding));
+	default List<NearestPassage> findNearestPassages(float[] embedding, int limit) {
+		return findNearestPassagesToVector(toVectorText(embedding), limit);
 	}
 
 	/**
-	 * Calculates the cosine distance between an embedding written as pgvector text and the
-	 * closest chunk of the active documents.
+	 * Finds the passages of active documents closest to an embedding written as pgvector text.
 	 *
 	 * @param embedding embedding written as {@code [0.1,0.2,...]}
-	 * @return the distance, or {@code null} if no document is active
+	 * @param limit largest number of passages
+	 * @return the passages, closest first
 	 */
 	@Query(value = """
-			SELECT chunk.embedding <=> CAST(:embedding AS vector)
+			SELECT document.code AS "documentCode", document.name AS "documentName",
+			       document.version AS "version", chunk.section AS "section", chunk.text AS "text",
+			       chunk.embedding <=> CAST(:embedding AS vector) AS "distance"
 			FROM document_chunk chunk
 			JOIN document ON document.id = chunk.document_id
 			WHERE document.status = 'ACTIVE'
 			ORDER BY chunk.embedding <=> CAST(:embedding AS vector)
-			LIMIT 1
+			LIMIT :limit
 			""", nativeQuery = true)
-	Double findSmallestDistanceToVector(@Param("embedding") String embedding);
+	List<NearestPassage> findNearestPassagesToVector(@Param("embedding") String embedding,
+			@Param("limit") int limit);
+
+	/**
+	 * A passage found by {@link #findNearestPassages(float[], int)}.
+	 */
+	interface NearestPassage {
+
+		/**
+		 * Gives the code of the document.
+		 *
+		 * @return the code of the document
+		 */
+		String getDocumentCode();
+
+		/**
+		 * Gives the name of the document.
+		 *
+		 * @return the name of the document
+		 */
+		String getDocumentName();
+
+		/**
+		 * Gives the version of the document.
+		 *
+		 * @return the version of the document
+		 */
+		String getVersion();
+
+		/**
+		 * Gives the section of the passage.
+		 *
+		 * @return the section, or {@code null}
+		 */
+		String getSection();
+
+		/**
+		 * Gives the text of the passage.
+		 *
+		 * @return the text
+		 */
+		String getText();
+
+		/**
+		 * Gives the cosine distance to the embedding searched.
+		 *
+		 * @return the distance, from 0 (same direction) to 2
+		 */
+		Double getDistance();
+
+	}
 
 	/**
 	 * Writes an embedding in the text format of pgvector, such as {@code [0.1,0.2]}.

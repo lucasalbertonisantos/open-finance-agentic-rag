@@ -57,7 +57,7 @@ public class QuestionService {
 		String model = models.choose(user.getRole() == UserRole.ADMIN, requestedModel);
 		SearchResult found = search.search(question);
 		if (found.passages().isEmpty()) {
-			return new Answer(NO_DOCUMENTS, null, List.of(), false);
+			return new Answer(NO_DOCUMENTS, null, List.of(), false, null);
 		}
 		Answer answer = generation.answer(question, found.passages(), model);
 		log.info("Question answered by {}; similarity of the closest passage {}", answer.model(),

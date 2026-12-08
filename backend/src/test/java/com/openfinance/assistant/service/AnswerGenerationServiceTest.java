@@ -21,6 +21,7 @@ import com.openfinance.assistant.exception.AnswerRefusedException;
 import com.openfinance.assistant.exception.ModelUnavailableException;
 import com.openfinance.assistant.model.Answer;
 import com.openfinance.assistant.model.AnswerCitation;
+import com.openfinance.assistant.model.TokenUsage;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
@@ -28,6 +29,8 @@ import org.springframework.ai.anthropic.Citation;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -83,13 +86,15 @@ class AnswerGenerationServiceTest {
 				Citation.ofCharLocation("lost", 5, "Unknown", 0, 4),
 				Citation.ofCharLocation("lost", -1, "Unknown", 0, 4));
 		when(chatModel.call(any(Prompt.class)))
-			.thenReturn(response("O prazo deve ser compatível com as finalidades.", "end_turn", HAIKU, citations));
+			.thenReturn(response("O prazo deve ser compatível com as finalidades.", "end_turn", HAIKU, citations,
+					new DefaultUsage(1200, 300)));
 
 		Answer answer = service.answer(QUESTION, List.of(CONSENT, API), HAIKU);
 
 		assertThat(answer.text()).isEqualTo("O prazo deve ser compatível com as finalidades.");
 		assertThat(answer.model()).isEqualTo(HAIKU);
 		assertThat(answer.truncated()).isFalse();
+		assertThat(answer.usage()).isEqualTo(new TokenUsage(1200, 300));
 		assertThat(answer.citations()).containsExactly(new AnswerCitation(CONSENT, "prazo de validade compatível"),
 				new AnswerCitation(API, "POST /consents"));
 	}
@@ -100,11 +105,13 @@ class AnswerGenerationServiceTest {
 	 */
 	@Test
 	void marksATruncatedAnswer() {
-		when(chatModel.call(any(Prompt.class))).thenReturn(response("O prazo deve", "max_tokens", " ", null));
+		when(chatModel.call(any(Prompt.class)))
+			.thenReturn(response("O prazo deve", "max_tokens", " ", null, mock(Usage.class)));
 
 		Answer answer = service.answer(QUESTION, List.of(CONSENT), HAIKU);
 
 		assertThat(answer.truncated()).isTrue();
+		assertThat(answer.usage()).isEqualTo(new TokenUsage(0, 0));
 		assertThat(answer.model()).isEqualTo(HAIKU);
 		assertThat(answer.citations()).isEmpty();
 
@@ -173,7 +180,25 @@ class AnswerGenerationServiceTest {
 	 * @return the response
 	 */
 	private static ChatResponse response(String text, String finishReason, String model, List<Citation> citations) {
+		return response(text, finishReason, model, citations, null);
+	}
+
+	/**
+	 * Builds a response of the model with the tokens used.
+	 *
+	 * @param text text of the answer
+	 * @param finishReason reason the answer ended, as sent by the API
+	 * @param model model that answered, or {@code null}
+	 * @param citations citations, or {@code null}
+	 * @param usage tokens used, or {@code null}
+	 * @return the response
+	 */
+	private static ChatResponse response(String text, String finishReason, String model, List<Citation> citations,
+			Usage usage) {
 		ChatResponseMetadata.Builder metadata = ChatResponseMetadata.builder();
+		if (usage != null) {
+			metadata.usage(usage);
+		}
 		if (model != null) {
 			metadata.model(model);
 		}

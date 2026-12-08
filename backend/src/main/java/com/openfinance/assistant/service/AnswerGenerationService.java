@@ -14,6 +14,7 @@ import com.openfinance.assistant.exception.ModelUnavailableException;
 import com.openfinance.assistant.model.Answer;
 import com.openfinance.assistant.model.AnswerCitation;
 import com.openfinance.assistant.model.Passage;
+import com.openfinance.assistant.model.TokenUsage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
@@ -22,6 +23,7 @@ import org.springframework.ai.anthropic.Citation;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.FinishReasonCategory;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -86,7 +88,27 @@ public class AnswerGenerationService {
 		String answeredBy = response.getMetadata().getModel();
 		return new Answer(generation.getOutput().getText(),
 				StringUtils.hasText(answeredBy) ? answeredBy : model, citations(response, passages),
-				finish == FinishReasonCategory.TRUNCATED);
+				finish == FinishReasonCategory.TRUNCATED, tokens(response.getMetadata().getUsage()));
+	}
+
+	/**
+	 * Reads the tokens used by the call.
+	 *
+	 * @param usage usage reported by Spring AI
+	 * @return the tokens, zero when not reported
+	 */
+	private static TokenUsage tokens(Usage usage) {
+		return new TokenUsage(orZero(usage.getPromptTokens()), orZero(usage.getCompletionTokens()));
+	}
+
+	/**
+	 * Turns a missing count into zero.
+	 *
+	 * @param count count, or {@code null}
+	 * @return the count, or zero
+	 */
+	private static int orZero(Integer count) {
+		return count == null ? 0 : count;
 	}
 
 	/**
