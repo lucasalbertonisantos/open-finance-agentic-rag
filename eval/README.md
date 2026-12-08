@@ -6,11 +6,21 @@ documents: 32 with expected sources and key facts, and 5 that the documents do n
 
 ## Phase A: search (no cost)
 
-For each question and each search mode, asks `POST /api/admin/search` for 20 passages, without
-calling the model, and checks whether the expected document and section are among them: in the
-top 8 (what the model receives) and in the top 20. The modes are `VECTOR` (embeddings only) and
-`HYBRID` (embeddings and keywords combined by Reciprocal Rank Fusion); the summary puts them side
-by side. `--modes VECTOR` runs only one.
+For each question and each search variant, asks `POST /api/admin/search` for 20 passages,
+without calling the model, and checks whether the expected document and section are among them:
+in the top 8 (what the model receives) and in the top 20. The variants are:
+
+- `VECTOR`: embeddings only;
+- `HYBRID`: embeddings and keywords combined by Reciprocal Rank Fusion, with the server settings;
+- `HYBRID inicial`: the first hybrid search (every word, keyword weight 1, no length
+  compensation);
+- a grid of hybrid settings sent with each request, so no deploy is needed: keyword weight
+  (0.3, 0.5, 1), largest share of the passages a searched word may appear in (5%, 10%, 20%) and
+  length compensation of `ts_rank_cd` (0 none, 1 logarithm).
+
+The summary lists one row per variant, best first, and details `VECTOR`, `HYBRID` and the best
+hybrid variant. `--set basic` runs only `VECTOR` and `HYBRID`. With 37 questions, the grid is
+small: prefer settings that are good in a whole region of the grid over the single best one.
 
 | Metric | Meaning |
 |---|---|

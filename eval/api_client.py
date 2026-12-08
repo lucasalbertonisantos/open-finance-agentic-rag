@@ -41,9 +41,13 @@ class ApiClient:
         self._store(self._send("POST", "/api/auth/login",
                                {"email": email, "password": password, "refreshTokenInBody": True}, auth=False))
 
-    def search(self, question, limit, mode=None):
-        """Finds the passages of a question without asking the model; mode is HYBRID or VECTOR."""
-        body = {"question": question, "limit": limit}
+    def search(self, question, limit, mode=None, tuning=None):
+        """Finds the passages of a question without asking the model.
+
+        mode is HYBRID or VECTOR; tuning holds settings of the hybrid search to try
+        (keywordWeight, maxTermFrequency, keywordNormalization).
+        """
+        body = {"question": question, "limit": limit, **(tuning or {})}
         if mode:
             body["mode"] = mode
         return self.post("/api/admin/search", body)
