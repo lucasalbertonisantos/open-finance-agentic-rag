@@ -1,0 +1,62 @@
+# Evaluation
+
+Measures the assistant against 37 questions with gold answers written from the text of the
+documents: 32 with expected sources and key facts, and 5 that the documents do not answer
+(off-topic questions and prompt injection attempts).
+
+## Phase A: search (no cost)
+
+For each question, asks `POST /api/admin/search` for the 20 closest passages, without calling the
+model, and checks whether the expected document and section are among them: in the top 8 (what
+the model receives) and in the top 20.
+
+| Metric | Meaning |
+|---|---|
+| Source recall@k | Expected sources (document and section) found in the top k, over all expected |
+| Document recall@k | The same, accepting any section of the expected document |
+| MRR@8 | Mean of 1 / rank of the first expected source in the top 8 (0 when absent) |
+| Best similarity | Similarity of the closest passage, compared between answerable and unanswerable questions |
+
+A section matches when it is the same or one of its subsections: `Art. 10` matches
+`Art. 10 (part 2 of 3)` and `4.1` matches `4.1.1`, but `Art. 1` does not match `Art. 10` and
+`Art. 15` does not match `Art. 15-A` (see `sections.py`).
+
+### Run
+
+Requires an administrator account. Tested with Python 3.15; only the standard library is used.
+
+```powershell
+py -3.15 -m venv eval\.venv
+$env:EVAL_EMAIL = "admin@example.com"
+eval\.venv\Scripts\python.exe eval\run_search.py
+```
+
+The password is typed, never stored. `EVAL_BASE_URL` points to another server, such as
+`http://localhost:8080`. The results go to `eval/results/search-<date>/`: `results.jsonl` (one
+line per question, with the ranks and the top passages) and `summary.md`.
+
+Tests of the section rule: `eval\.venv\Scripts\python.exe -m unittest discover eval`
+
+### Baseline (vector search only, 8 passages)
+
+[`results/search-20261208-175240`](results/search-20261208-175240/summary.md):
+
+| Metric | Top 8 | Top 20 |
+|---|---|---|
+| Source recall | 71% | 84% |
+| Document recall | 93% | 94% |
+| Questions with every source | 66% | 75% |
+| MRR@8 | 0.54 | |
+
+The search finds the right document but often not the right section: long articles that mix
+subjects are diluted in their embedding, and questions with exact terms (fees, ciphers,
+participation modalities) miss passages that contain those words. Questions spanning several
+documents are the weakest (33% in the top 8). The best similarity of unanswerable questions
+(0.812 to 0.864) overlaps the answerable ones (0.851 to 0.924), so it cannot decide alone that
+the documents do not answer.
+
+## Phase B: answers (planned)
+
+Will ask the questions to `POST /api/questions` with a fixed model and grade the answers with a
+Claude judge: coverage of the key facts, whether every claim is supported by the cited passages,
+and the correct refusal of the unanswerable questions.
