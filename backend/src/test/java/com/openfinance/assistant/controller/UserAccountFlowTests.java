@@ -205,7 +205,8 @@ class UserAccountFlowTests {
 	 * @throws Exception if the request fails
 	 */
 	private ResultActions loginRequest(String email, String password) throws Exception {
-		return postJson("/api/auth/login", "{\"email\": \"" + email + "\", \"password\": \"" + password + "\"}");
+		return postJson("/api/auth/login", "{\"email\": \"" + email + "\", \"password\": \"" + password
+				+ "\", \"refreshTokenInBody\": true}");
 	}
 
 	/**

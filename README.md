@@ -50,6 +50,11 @@ SPF, DKIM and DMARC records.
 3. `POST /api/auth/login` answers an access token (15 minutes) and a refresh token (7 days, valid
    once). Send the access token as `Authorization: Bearer <token>`; renew it with
    `POST /api/auth/refresh` and end the session with `POST /api/auth/logout`.
+   By default the refresh token goes only in an `HttpOnly` cookie, which JavaScript cannot read;
+   browsers send it back to the renewal and the logout by themselves. Clients that are not
+   browsers (scripts, MCP, agents) send `"refreshTokenInBody": true` in the login to get it in
+   the body, and then send it in the body of the renewal and the logout. It always comes back the
+   way it went.
 
 Other operations:
 
