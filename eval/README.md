@@ -6,9 +6,11 @@ documents: 32 with expected sources and key facts, and 5 that the documents do n
 
 ## Phase A: search (no cost)
 
-For each question, asks `POST /api/admin/search` for the 20 closest passages, without calling the
-model, and checks whether the expected document and section are among them: in the top 8 (what
-the model receives) and in the top 20.
+For each question and each search mode, asks `POST /api/admin/search` for 20 passages, without
+calling the model, and checks whether the expected document and section are among them: in the
+top 8 (what the model receives) and in the top 20. The modes are `VECTOR` (embeddings only) and
+`HYBRID` (embeddings and keywords combined by Reciprocal Rank Fusion); the summary puts them side
+by side. `--modes VECTOR` runs only one.
 
 | Metric | Meaning |
 |---|---|
@@ -31,7 +33,8 @@ $env:EVAL_EMAIL = "admin@example.com"
 eval\.venv\Scripts\python.exe eval\run_search.py
 ```
 
-The password is typed, never stored. `EVAL_BASE_URL` points to another server, such as
+The password is typed, never stored. Each passage of the results shows its place in the vector
+and in the keyword search. `EVAL_BASE_URL` points to another server, such as
 `http://localhost:8080`. The results go to `eval/results/search-<date>/`: `results.jsonl` (one
 line per question, with the ranks and the top passages) and `summary.md`.
 

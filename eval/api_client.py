@@ -41,9 +41,12 @@ class ApiClient:
         self._store(self._send("POST", "/api/auth/login",
                                {"email": email, "password": password, "refreshTokenInBody": True}, auth=False))
 
-    def search(self, question, limit):
-        """Finds the passages of a question without asking the model."""
-        return self.post("/api/admin/search", {"question": question, "limit": limit})
+    def search(self, question, limit, mode=None):
+        """Finds the passages of a question without asking the model; mode is HYBRID or VECTOR."""
+        body = {"question": question, "limit": limit}
+        if mode:
+            body["mode"] = mode
+        return self.post("/api/admin/search", body)
 
     def ask(self, question, model):
         """Asks the model, with the tokens used in the answer."""
