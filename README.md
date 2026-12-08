@@ -15,6 +15,20 @@ invented fact.
 
 This is a personal study project. It is not affiliated with Open Finance Brasil or Banco Central do Brasil.
 
+## Where to look
+
+| Topic | Where |
+|---|---|
+| How a question is answered, and why it was built this way | [docs/architecture.md](docs/architecture.md) |
+| Hybrid search: vectors and keywords merged by Reciprocal Rank Fusion | [`PassageSearchService`](backend/src/main/java/com/openfinance/assistant/service/PassageSearchService.java), [`DocumentChunkRepository`](backend/src/main/java/com/openfinance/assistant/repository/DocumentChunkRepository.java) |
+| Answers with citations and model tiers | [`AnswerGenerationService`](backend/src/main/java/com/openfinance/assistant/service/AnswerGenerationService.java), [`ModelSelectionService`](backend/src/main/java/com/openfinance/assistant/service/ModelSelectionService.java) |
+| Evaluation with a Claude judge, and the results of each round | [eval/README.md](eval/README.md) |
+| React site: session, tests, two languages | [frontend/README.md](frontend/README.md) |
+| Production: Docker Compose, Caddy, backups, security checklist | [docs/deploy.md](docs/deploy.md) |
+
+**Stack**: Java 25, Spring Boot 4, Spring AI, PostgreSQL 17 with pgvector, Flyway, ONNX Runtime,
+React 19, TypeScript, Vite, Python for the evaluation, Docker, Caddy and GitHub Actions.
+
 ## Status
 
 | Step | State |
