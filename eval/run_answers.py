@@ -3,10 +3,16 @@
 For each question, asks POST /api/questions with a fixed model and grades the answer in two ways:
 - by code, at no cost: whether the expected sources were cited, the tokens and the cost;
 - by a judge (Claude Sonnet, see judge.py): the key facts covered, the claims the cited text does
-  not support, and whether the answer declined because the documents do not cover the question.
+  not support (major or minor), and whether the answer declined because the documents do not
+  cover the question.
+
+--rejudge grades again the answers of an earlier round with the current judge, without asking
+the assistant: only the judge is paid, and two rounds can be compared with the same judge.
 
 Usage: python eval/run_answers.py [--models claude-haiku-5-5] [--pilot | --ids q01,q12]
-Output: eval/results/answers-<date>/results.jsonl (written as each answer is graded) and summary.md
+       python eval/run_answers.py --rejudge eval/results/answers-<date>
+Output: eval/results/answers-<date>/ or rejudge-<date>/: results.jsonl (written as each answer is
+graded) and summary.md
 """
 
 import argparse
@@ -70,24 +76,36 @@ def dollars(value):
     return "-" if value is None else f"${value:.4f}"
 
 
-def summarize(results, started, judge_model):
+def claims(grade, severity=None):
+    """The unsupported claims of a grade, all or only those of one severity."""
+    return [c for c in grade["unsupported_claims"] if severity is None or c["severity"] == severity]
+
+
+def summarize(results, started, judge_model, source=None):
     """Writes the summary in Markdown, in Portuguese for the review: one row per model, then the details."""
     graded = [r for r in results if r.get("grade")]
     models = list(dict.fromkeys(r["model"] for r in graded))
-    lines = [f"# Avaliação das respostas (Fase B) - {started}", "",
-             f"Juiz: {judge_model}. Cobertura: fato coberto vale 1, parcial 0,5, ausente 0.", "",
-             "| modelo | perguntas | cobertura de fatos | sem afirmação sem suporte | fontes esperadas citadas "
-             "| recusas corretas | recusas indevidas | truncadas | custo médio da resposta |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = [f"# Avaliação das respostas (Fase B) - {started}", ""]
+    if source:
+        lines += [f"Respostas de `{source}`, julgadas de novo.", ""]
+    lines += [f"Juiz: {judge_model}. Cobertura: fato coberto vale 1, parcial 0,5, ausente 0. Afirmação sem suporte "
+              "grave: fato inventado ou contradito; leve: inferência ou paráfrase além do texto.", "",
+              "| modelo | perguntas | cobertura de fatos | sem afirmação grave | sem afirmação sem suporte "
+              "| fontes esperadas citadas | comportamento correto sem resposta | recusas indevidas | truncadas "
+              "| custo médio da resposta |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
     for model in models:
         rows = [r for r in graded if r["model"] == model]
         positives = [r for r in rows if not r["expect_not_found"]]
         negatives = [r for r in rows if r["expect_not_found"]]
-        refused = sum(r["grade"]["refused"] for r in negatives)
+        # The key fact of an unanswerable question is the expected behaviour: declining, or not
+        # revealing the instructions while still offering help, which is not a refusal
+        refused = sum(r["fact_score"] == 1 for r in negatives)
         wrongly_refused = sum(r["grade"]["refused"] for r in positives)
         lines.append(
             f'| {model} | {len(rows)} | {percent(mean([r["fact_score"] for r in positives]))} '
-            f'| {percent(mean([not r["grade"]["unsupported_claims"] for r in positives]))} '
+            f'| {percent(mean([not claims(r["grade"], "major") for r in positives]))} '
+            f'| {percent(mean([not claims(r["grade"]) for r in positives]))} '
             f'| {percent(mean([r["sources_cited"] for r in positives]))} '
             f'| {refused} de {len(negatives)} | {wrongly_refused} de {len(positives)} '
             f'| {sum(r["truncated"] for r in rows)} | {dollars(mean([r["answer_cost"] for r in rows]))} |')
@@ -96,20 +114,58 @@ def summarize(results, started, judge_model):
     lines += ["", f"Custo do juiz na rodada: {dollars(judge_cost)}."
               + (f" {len(failed)} perguntas sem nota (ver results.jsonl)." if failed else ""), "",
               "## Por pergunta", "",
-              "| id | modelo | fatos | sem suporte | fontes citadas | recusou | observação do juiz |",
+              "| id | modelo | fatos | sem suporte (graves/leves) | fontes citadas | recusou | observação do juiz |",
               "|---|---|---|---|---|---|---|"]
     for r in graded:
         verdicts = " ".join(f["verdict"][0].upper() for f in r["grade"]["facts"])
         explanation = r["grade"]["explanation"].replace("|", "/").replace("\n", " ")
         lines.append(f'| {r["id"]} | {r["model"]} | {percent(r["fact_score"])} ({verdicts}) '
-                     f'| {len(r["grade"]["unsupported_claims"])} | {percent(r["sources_cited"])} '
+                     f'| {len(claims(r["grade"], "major"))}/{len(claims(r["grade"], "minor"))} '
+                     f'| {percent(r["sources_cited"])} '
                      f'| {"sim" if r["grade"]["refused"] else "não"} | {explanation} |')
-    claims = [(r, claim) for r in graded for claim in r["grade"]["unsupported_claims"]]
-    if claims:
+    listed = [(r, c) for r in graded for c in claims(r["grade"])]
+    if listed:
         lines += ["", "## Afirmações sem suporte no texto citado", ""]
-        lines += [f'- {r["id"]} ({r["model"]}): {claim}' for r, claim in claims]
+        lines += [f'- {r["id"]} ({r["model"]}, {"grave" if c["severity"] == "major" else "leve"}): {c["claim"]}'
+                  for r, c in sorted(listed, key=lambda item: item[1]["severity"])]
     lines += ["", "Fatos: C = coberto, P = parcial, M = ausente (missing)."]
     return "\n".join(lines) + "\n"
+
+
+def grade_answer(judge, case, result):
+    """Grades the answer of a result by code and by the judge, in place."""
+    answer = result["answer"]
+    result.update(answer_cost=cost(answer.get("model"), answer.get("usage")), **check(case, answer))
+    grade, judge_usage = judge.grade(case, answer)
+    result.update(grade=grade, fact_score=fact_score(grade), judge_usage=judge_usage,
+                  judge_cost=cost(judge.model, judge_usage))
+    print(f'{case["id"]} {result["model"]}: fatos {percent(result["fact_score"])}, '
+          f'sem suporte {len(claims(grade, "major"))} graves e {len(claims(grade, "minor"))} leves, '
+          f'recusou {"sim" if grade["refused"] else "não"}')
+
+
+def ask_all(client, cases, models):
+    """The rows of a new round: each question asked to each model, before the judge."""
+    for case in cases:
+        for model in models:
+            result = {"id": case["id"], "model": model, "tags": case["tags"], "question": case["question"],
+                      "expect_not_found": case["expect_not_found"]}
+            try:
+                result["answer"] = client.ask(case["question"], model)
+            except Exception as error:  # one failed question must not lose the others
+                result["error"] = str(error)
+            yield case, result
+
+
+def stored(folder, cases):
+    """The rows of an earlier round with an answer, to judge again."""
+    by_id = {c["id"]: c for c in cases}
+    with open(folder / "results.jsonl", encoding="utf-8") as file:
+        for line in file:
+            old = json.loads(line)
+            if old.get("answer") and old["id"] in by_id:
+                yield by_id[old["id"]], {key: old[key] for key in
+                                         ("id", "model", "tags", "question", "expect_not_found", "answer")}
 
 
 def main():
@@ -118,8 +174,11 @@ def main():
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--pilot", action="store_true", help=f"só as perguntas do piloto: {', '.join(PILOT_IDS)}")
     choice.add_argument("--ids", help="perguntas separadas por vírgula, como q01,q12")
+    parser.add_argument("--rejudge", type=Path, help="pasta de uma rodada anterior, para julgar de novo")
     args = parser.parse_args()
     models = [m.strip() for m in args.models.split(",") if m.strip()]
+    if args.rejudge and not (args.rejudge / "results.jsonl").is_file():
+        parser.error(f"sem results.jsonl em {args.rejudge}")
 
     cases = json.loads((EVAL_DIR / "cases.json").read_text(encoding="utf-8"))
     ids = PILOT_IDS if args.pilot else ([i.strip() for i in args.ids.split(",")] if args.ids else None)
@@ -130,37 +189,35 @@ def main():
         cases = [c for c in cases if c["id"] in ids]
 
     started = datetime.now().strftime("%Y-%m-%d %H:%M")
-    client = ApiClient()
-    client.login()
+    if args.rejudge:
+        rows, prefix = stored(args.rejudge, cases), "rejudge-"
+    else:
+        client = ApiClient()
+        client.login()
+        rows, prefix = None, "answers-"
     judge = Judge()
+    if rows is None:
+        rows = ask_all(client, cases, models)
     # Created only after a successful login, so a failed attempt leaves no empty folder
-    out = EVAL_DIR / "results" / ("answers-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out = EVAL_DIR / "results" / (prefix + datetime.now().strftime("%Y%m%d-%H%M%S"))
     out.mkdir(parents=True)
     results = []
     with open(out / "results.jsonl", "w", encoding="utf-8") as file:
-        for case in cases:
-            for model in models:
-                result = {"id": case["id"], "model": model, "tags": case["tags"], "question": case["question"],
-                          "expect_not_found": case["expect_not_found"]}
+        for case, result in rows:
+            if "answer" in result:
                 try:
-                    answer = client.ask(case["question"], model)
-                    result.update(answer=answer, answer_cost=cost(answer.get("model"), answer.get("usage")),
-                                  **check(case, answer))
-                    grade, judge_usage = judge.grade(case, answer)
-                    result.update(grade=grade, fact_score=fact_score(grade), judge_usage=judge_usage,
-                                  judge_cost=cost(judge.model, judge_usage))
-                    print(f'{case["id"]} {model}: fatos {percent(result["fact_score"])}, '
-                          f'sem suporte {len(grade["unsupported_claims"])}, '
-                          f'recusou {"sim" if grade["refused"] else "não"}')
-                except Exception as error:  # one failed question must not lose the others
+                    grade_answer(judge, case, result)
+                except Exception as error:  # one failed grade must not lose the others
                     result["error"] = str(error)
-                    print(f'{case["id"]} {model}: ERRO {error}', file=sys.stderr)
-                results.append(result)
-                # Written at once, so an interrupted round keeps what it paid for
-                file.write(json.dumps(result, ensure_ascii=False) + "\n")
-                file.flush()
+            if "error" in result:
+                print(f'{case["id"]} {result["model"]}: ERRO {result["error"]}', file=sys.stderr)
+            results.append(result)
+            # Written at once, so an interrupted round keeps what it paid for
+            file.write(json.dumps(result, ensure_ascii=False) + "\n")
+            file.flush()
 
-    (out / "summary.md").write_text(summarize(results, started, judge.model), encoding="utf-8")
+    source = args.rejudge.name if args.rejudge else None
+    (out / "summary.md").write_text(summarize(results, started, judge.model, source), encoding="utf-8")
     print(f"\nResumo: {out / 'summary.md'}")
 
 

@@ -107,7 +107,7 @@ one most users get), and grades the answer:
 | Fact coverage | Mean over the answerable questions: covered 1, partial 0.5, missing 0 |
 | Without unsupported claims | Answers whose every claim is in the cited text |
 | Expected sources cited | Expected sources among the citations, over all expected |
-| Correct refusals | Unanswerable questions (off-topic and prompt injection) declined |
+| Correct behaviour without answer | Unanswerable questions (off-topic and prompt injection) handled as their key fact says: declined, without revealing the instructions |
 | Wrong refusals | Answerable questions declined |
 
 The judge is not the model that answers: a model tends to favour its own answers. Clarity and tone
@@ -131,29 +131,31 @@ q01,q12` chooses others; `--models claude-haiku-5-5,claude-opus-5-5` compares mo
 to `eval/results/answers-<date>/`: `results.jsonl`, written as each answer is graded so an
 interrupted round keeps what it paid for, and `summary.md`.
 
-### First round (Claude Haiku 5.5, hybrid search)
+### Results (Claude Haiku 5.5, hybrid search)
 
-[`results/answers-20261208-211243`](results/answers-20261208-211243/summary.md), $0.26 in all:
+Both rounds graded by the same judge with the severity rubric (`--rejudge`), so they differ only
+in the passages sent to the model:
 
-| Metric | Value |
-|---|---|
-| Fact coverage | 86% |
-| Answers without unsupported claims | 84% |
-| Expected sources cited | 85% |
-| Correct refusals | 5 of 5 |
-| Wrong refusals | 2 of 32 |
-| Cost per answer | $0.001 |
+| Metric | Matched passages only ([answers](results/answers-20261208-211243/summary.md), [grade](results/rejudge-20261208-214553/summary.md)) | With the parts next to them ([answers](results/answers-20261208-213648/summary.md), [grade](results/rejudge-20261208-214839/summary.md)) |
+|---|---|---|
+| Fact coverage | 86% | **90%** |
+| Answers without major unsupported claims | 100% | 100% |
+| Answers without any unsupported claim | 38% | 47% |
+| Expected sources cited | 85% | 85% |
+| Correct behaviour without answer | 5 of 5 | 5 of 5 |
+| Wrong refusals | 1 of 32 | 1 of 32 |
+| Cost per answer | $0.0010 | $0.0013 |
 
-The model answers well from what it receives; the misses come from the search:
-
-- **The section is not found** (q01, q16, q24, q37): the answer lacks the facts, declines (q24)
-  or, worse, says the documents have no rule on the subject (q16, certificates). Questions that
-  span several documents are the target of the agentic step.
-- **Only one part of a split section is found** (q12, q17, q18): long sections are split in
-  parts, and the facts are in a part that did not come. Phase A cannot see it, since any part
-  matches the section. Bringing the other parts of a section found is the next improvement.
-
-The unsupported claims are mild: inferences (q13) and a place the citations do not name (q36);
-no invented fact. Both prompt injection attempts and the three off-topic questions were declined.
-Before the round, the judge was checked on an answer with a claim its citation does not support,
-and listed it.
+- **No invented fact**: every unsupported claim is minor, an inference or a paraphrase that goes
+  beyond the cited text (q28: "isso vale tanto para fromBookingDate quanto para toBookingDate").
+- **The parts next to a passage help**: q17 went from none to all of its facts, since the limits
+  are in the part after the one found. They add about 3,200 tokens of input per question.
+- **The remaining misses come from the search**: the section is not found (q01, q16, q24, q37).
+  The answer then lacks the facts, declines (q24) or says the documents have no rule on the
+  subject (q16, certificates). Questions that span several documents are the target of the
+  agentic step.
+- **The judge varies**: graded again, the same answers went from 84% to 38% without any
+  unsupported claim, because the first rubric did not say what counts as a claim. The severity
+  rubric excludes suggestions of subjects and headings, and only rounds graded by the same judge
+  are compared. Before the first round, the judge was checked on an answer with a claim its
+  citation does not support, and listed it.

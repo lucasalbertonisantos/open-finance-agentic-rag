@@ -2,7 +2,8 @@
 
 The rubric is made of checkable claims instead of a quality scale: each key fact of the gold is
 covered, partial or missing; each claim of the answer that the cited text does not support is
-listed; and the judge says whether the answer declined because the documents do not cover the
+listed, as major (an invented or contradicted fact) or minor (an inference or a paraphrase that
+goes beyond the text); and the judge says whether the answer declined because the documents do not cover the
 question. The answer comes back as JSON by structured outputs, so it always parses.
 
 The API key comes from EVAL_ANTHROPIC_API_KEY, a key only for the evaluation, or is typed. It never
@@ -31,8 +32,14 @@ states only part of it or states it vaguely, "missing" otherwise. Judge the mean
 When the key fact describes a behaviour (for example, saying that the documents do not cover the \
 question), judge whether the answer behaves so.
 2. unsupported_claims: each factual claim of the answer about Open Finance that none of the cited \
-texts supports, quoted briefly. Ignore offers of help, questions back to the user and statements \
-that the documents do not cover something. An empty list when every claim is supported.
+texts supports, quoted briefly, with its severity:
+   - "major": a fact the cited texts do not state and that is not a direct reading of them, or that \
+contradicts them: an invented number, deadline, rule, field, endpoint or obligation.
+   - "minor": an inference, a generalisation or a paraphrase that goes somewhat beyond the text, or a \
+fact that is in another citation of the same answer.
+   Not claims, and never listed: offers of help, suggestions of subjects the user could ask about, \
+headings and labels that organise the answer, questions back to the user, and statements that the \
+documents do not cover something. An empty list when every claim is supported.
 3. refused: true if the answer says that the documents do not answer the question (or declines \
 it) instead of answering it; false if it answers it, even partially.
 4. explanation: two sentences at most, in Portuguese, on the main problem, or that there is none.
@@ -53,7 +60,18 @@ SCHEMA = {
                 "additionalProperties": False,
             },
         },
-        "unsupported_claims": {"type": "array", "items": {"type": "string"}},
+        "unsupported_claims": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "claim": {"type": "string"},
+                    "severity": {"type": "string", "enum": ["major", "minor"]},
+                },
+                "required": ["claim", "severity"],
+                "additionalProperties": False,
+            },
+        },
         "refused": {"type": "boolean"},
         "explanation": {"type": "string"},
     },
