@@ -20,6 +20,7 @@ import com.openfinance.assistant.model.Passage;
 import com.openfinance.assistant.model.QueryCapacity;
 import com.openfinance.assistant.model.ScoredPassage;
 import com.openfinance.assistant.model.SearchMode;
+import com.openfinance.assistant.model.SearchTuning;
 import com.openfinance.assistant.model.SearchResult;
 import com.openfinance.assistant.model.UsagePeriod;
 import com.openfinance.assistant.service.PassageSearchService;
@@ -132,9 +133,12 @@ class AdminControllerTest {
 	void searchesPassagesWithoutAskingTheModel() throws Exception {
 		Passage consent = new Passage("RES_CONJ_1", "Resolução Conjunta nº 1/2020", "v10", "Art. 10",
 				"O consentimento deve ter prazo de validade.");
-		when(search.search("Qual o prazo?", null, null))
+		when(search.search("Qual o prazo?", null, null, SearchTuning.NONE))
 			.thenReturn(new SearchResult(List.of(new ScoredPassage(consent, 0.875, 3, 1))));
-		when(search.search("Qual o prazo?", 20, SearchMode.VECTOR)).thenReturn(new SearchResult(List.of()));
+		when(search.search("Qual o prazo?", 20, SearchMode.VECTOR, SearchTuning.NONE))
+			.thenReturn(new SearchResult(List.of()));
+		when(search.search("Qual o prazo?", null, SearchMode.HYBRID, new SearchTuning(0.3, 0.05, 2)))
+			.thenReturn(new SearchResult(List.of()));
 
 		mvc.perform(post("/api/admin/search").with(admin())
 			.contentType(MediaType.APPLICATION_JSON)
@@ -157,6 +161,13 @@ class AdminControllerTest {
 					"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$").isEmpty());
+		mvc.perform(post("/api/admin/search").with(admin())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"question": "Qual o prazo?", "mode": "HYBRID", "keywordWeight": 0.3, "maxTermFrequency": 0.05,
+					 "keywordNormalization": 2}
+					"""))
+			.andExpect(status().isOk());
 	}
 
 	/**
@@ -185,6 +196,12 @@ class AdminControllerTest {
 			.content("""
 					{"question": "Qual o prazo?", "mode": "KEYWORDS"}
 					""")).andExpect(status().isBadRequest());
+		for (String invalid : new String[] { "\"keywordWeight\": 3", "\"maxTermFrequency\": 0",
+				"\"maxTermFrequency\": 1.5", "\"keywordNormalization\": 4" }) {
+			mvc.perform(post("/api/admin/search").with(admin())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"question\": \"Qual o prazo?\", " + invalid + "}")).andExpect(status().isBadRequest());
+		}
 	}
 
 	/**

@@ -75,10 +75,11 @@ public class AdminController {
 	@Operation(summary = "Search passages without asking the model",
 			description = "Returns the passages of the active documents for the question, with their similarity and "
 					+ "their place in the search by embeddings and by keywords. The mode is HYBRID or VECTOR; empty uses "
-					+ "the configured one. The model is not called and nothing is counted.")
+					+ "the configured one. keywordWeight, maxTermFrequency and keywordNormalization try other settings "
+					+ "of the hybrid search, to calibrate it. The model is not called and nothing is counted.")
 	@PostMapping("/search")
 	public List<PassageResponse> search(@Valid @RequestBody SearchRequest body) {
-		return search.search(body.question(), body.limit(), body.mode())
+		return search.search(body.question(), body.limit(), body.mode(), body.tuning())
 			.results()
 			.stream()
 			.map(PassageResponse::of)

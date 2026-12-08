@@ -3,6 +3,7 @@ package com.openfinance.assistant.repository;
 import java.util.List;
 import java.util.StringJoiner;
 
+import com.openfinance.assistant.model.HybridSettings;
 import com.openfinance.assistant.entity.Document;
 import com.openfinance.assistant.entity.DocumentChunk;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -109,39 +110,61 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 
 	/**
 	 * Finds the passages of active documents by the hybrid search: the closest by embedding and
-	 * the ones with the most words of the question, the two lists combined by Reciprocal Rank
-	 * Fusion. A passage in both lists comes before one in a single list.
+	 * the ones with the rare words of the question, the two lists combined by Reciprocal Rank
+	 * Fusion.
 	 *
 	 * @param embedding normalized embedding of the question
 	 * @param question text of the question, for the keyword search
 	 * @param limit largest number of passages
-	 * @param candidates passages taken from each list before combining them
-	 * @param rrfK constant of the fusion: each list adds {@code 1 / (rrfK + rank)}
+	 * @param settings candidates, fusion and keyword settings
 	 * @return the passages, best first
 	 */
-	default List<NearestPassage> findHybridPassages(float[] embedding, String question, int limit, int candidates,
-			int rrfK) {
-		return findHybridPassagesToVector(toVectorText(embedding), question, limit, candidates, rrfK);
+	default List<NearestPassage> findHybridPassages(float[] embedding, String question, int limit,
+			HybridSettings settings) {
+		return findHybridPassagesToVector(toVectorText(embedding), question, limit, settings.candidates(),
+				settings.rrfK(), settings.keywordWeight(), settings.maxTermFrequency(),
+				settings.keywordNormalization());
 	}
 
 	/**
 	 * Runs the hybrid search with the embedding written as pgvector text.
 	 * <p>
-	 * The words of the question are joined with OR: with AND, as {@code plainto_tsquery} does, a
-	 * question of ten words would need all of them in the same passage. A question made only of
-	 * common words, such as "o que é", finds nothing by keywords and keeps the vector list.
+	 * The keyword search uses only the rare words of the question: the ones present in at most
+	 * {@code maxTermFrequency} of the active passages, counted by {@code ts_stat}. Words such as
+	 * "dados" or "compartilhamento", present in most passages, would bring long and generic
+	 * passages to the top of every search. The remaining words are joined with OR: with AND, a
+	 * question would need all of them in the same passage. Without rare words, the keyword list
+	 * is empty and the vector list decides alone.
 	 *
 	 * @param embedding embedding written as {@code [0.1,0.2,...]}
 	 * @param question text of the question
 	 * @param limit largest number of passages
 	 * @param candidates passages taken from each list
 	 * @param rrfK constant of the fusion
+	 * @param keywordWeight weight of the keyword list in the fusion
+	 * @param maxTermFrequency largest share of the passages that may contain a searched word
+	 * @param keywordNormalization length compensation of {@code ts_rank_cd}
 	 * @return the passages, best first
 	 */
 	@Query(value = """
-			WITH terms AS (
-			    SELECT CAST(replace(CAST(plainto_tsquery('portuguese_unaccent', :question) AS TEXT), '&', '|')
-			               AS tsquery) AS query
+			WITH active AS (
+			    SELECT count(*) AS chunks
+			    FROM document_chunk chunk
+			    JOIN document ON document.id = chunk.document_id
+			    WHERE document.status = 'ACTIVE'
+			),
+			frequency AS (
+			    SELECT word, ndoc
+			    FROM ts_stat('SELECT chunk.search_vector FROM document_chunk chunk
+			                  JOIN document ON document.id = chunk.document_id
+			                  WHERE document.status = ''ACTIVE'' ')
+			),
+			terms AS (
+			    SELECT CAST(string_agg(quote_literal(question_word.lexeme), ' | ') AS tsquery) AS query
+			    FROM unnest(tsvector_to_array(to_tsvector('portuguese_unaccent', :question))) AS question_word(lexeme)
+			    JOIN frequency ON frequency.word = question_word.lexeme
+			    CROSS JOIN active
+			    WHERE frequency.ndoc <= :maxTermFrequency * active.chunks
 			),
 			by_vector AS (
 			    SELECT chunk.id,
@@ -154,7 +177,8 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 			),
 			by_keywords AS (
 			    SELECT chunk.id,
-			           ROW_NUMBER() OVER (ORDER BY ts_rank_cd(chunk.search_vector, terms.query) DESC, chunk.id) AS rank
+			           ROW_NUMBER() OVER (ORDER BY ts_rank_cd(chunk.search_vector, terms.query, :keywordNormalization) DESC,
+			                              chunk.id) AS rank
 			    FROM document_chunk chunk
 			    JOIN document ON document.id = chunk.document_id
 			    CROSS JOIN terms
@@ -166,7 +190,8 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 			    SELECT COALESCE(by_vector.id, by_keywords.id) AS id,
 			           by_vector.rank AS vector_rank,
 			           by_keywords.rank AS keyword_rank,
-			           COALESCE(1.0 / (:rrfK + by_vector.rank), 0) + COALESCE(1.0 / (:rrfK + by_keywords.rank), 0) AS score
+			           COALESCE(1.0 / (:rrfK + by_vector.rank), 0)
+			               + :keywordWeight * COALESCE(1.0 / (:rrfK + by_keywords.rank), 0) AS score
 			    FROM by_vector
 			    FULL OUTER JOIN by_keywords ON by_keywords.id = by_vector.id
 			)
@@ -183,11 +208,13 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
 			""", nativeQuery = true)
 	List<NearestPassage> findHybridPassagesToVector(@Param("embedding") String embedding,
 			@Param("question") String question, @Param("limit") int limit, @Param("candidates") int candidates,
-			@Param("rrfK") int rrfK);
+			@Param("rrfK") int rrfK, @Param("keywordWeight") double keywordWeight,
+			@Param("maxTermFrequency") double maxTermFrequency,
+			@Param("keywordNormalization") int keywordNormalization);
 
 	/**
 	 * A passage found by {@link #findNearestPassages(float[], int)} or
-	 * {@link #findHybridPassages(float[], String, int, int, int)}.
+	 * {@link #findHybridPassages(float[], String, int, HybridSettings)}.
 	 */
 	interface NearestPassage {
 

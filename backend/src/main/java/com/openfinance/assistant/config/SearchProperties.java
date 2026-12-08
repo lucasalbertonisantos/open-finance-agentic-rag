@@ -10,7 +10,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param candidates passages taken from each list (vector and keywords) before combining them
  * @param rrfK constant of the Reciprocal Rank Fusion: each list adds {@code 1 / (rrfK + rank)};
  *        a larger value lowers the advantage of the first places
+ * @param keywordWeight weight of the keyword list in the fusion; the vector list weighs 1
+ * @param maxTermFrequency largest share of the passages, from 0 to 1, that may contain a word
+ *        of the question for it to be searched; more common words, such as "dados", say little
+ *        about the subject and are left out (a simple inverse document frequency)
+ * @param keywordNormalization how {@code ts_rank_cd} compensates the length of the passages:
+ *        0 none, 1 divides by 1 + the logarithm of the length, 2 by the length
  */
 @ConfigurationProperties("openfinance.search")
-public record SearchProperties(SearchMode mode, int candidates, int rrfK) {
+public record SearchProperties(SearchMode mode, int candidates, int rrfK, double keywordWeight,
+		double maxTermFrequency, int keywordNormalization) {
 }

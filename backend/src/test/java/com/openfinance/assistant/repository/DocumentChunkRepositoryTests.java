@@ -11,6 +11,7 @@ import com.openfinance.assistant.TestcontainersConfiguration;
 import com.openfinance.assistant.entity.Document;
 import com.openfinance.assistant.entity.DocumentChunk;
 import com.openfinance.assistant.entity.DocumentStatus;
+import com.openfinance.assistant.model.HybridSettings;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -50,6 +51,9 @@ class DocumentChunkRepositoryTests {
 	private Document active;
 
 	private Document planned;
+
+	/** Hybrid search with every word of the question, full weight and no length compensation. */
+	private static final HybridSettings EVERY_WORD = new HybridSettings(50, 60, 1.0, 1.0, 0);
 
 	/**
 	 * Uses two registered documents: one active and one still planned.
@@ -204,7 +208,7 @@ class DocumentChunkRepositoryTests {
 		chunks.flush();
 
 		List<DocumentChunkRepository.NearestPassage> found = chunks.findHybridPassages(unit(0),
-				"Quais tarifas e transacoes?", 8, 50, 60);
+				"Quais tarifas e transacoes?", 8, EVERY_WORD);
 
 		assertThat(found).extracting(DocumentChunkRepository.NearestPassage::getSection)
 			.containsExactly(both.getSection(), keywordOnly.getSection(), closest.getSection());
@@ -216,11 +220,46 @@ class DocumentChunkRepositoryTests {
 		assertThat(found.get(2).getKeywordRank()).isNull();
 		assertThat(found.get(2).getDistance()).isCloseTo(0.0, within(1e-6));
 
-		assertThat(chunks.findHybridPassages(unit(0), "o que é?", 8, 50, 60))
+		assertThat(chunks.findHybridPassages(unit(0), "o que é?", 8, EVERY_WORD))
 			.extracting(DocumentChunkRepository.NearestPassage::getKeywordRank)
 			.containsOnlyNulls()
 			.hasSize(3);
-		assertThat(chunks.findHybridPassages(unit(0), "tarifas", 1, 50, 60)).hasSize(1);
+		assertThat(chunks.findHybridPassages(unit(0), "tarifas", 1, EVERY_WORD)).hasSize(1);
+	}
+
+	/**
+	 * Checks that the words present in too many passages are not searched, that the weight of
+	 * the keyword list changes the order, and that the length compensation runs.
+	 */
+	@Test
+	void leavesOutCommonWordsAndWeighsTheKeywords() {
+		DocumentChunk closest = chunks.save(chunk(active, 0, "Art. 1º", "Os dados do cliente.", unit(0)));
+		chunks.save(chunk(active, 1, "Art. 2º", "Os dados da conta.", unit(1)));
+		DocumentChunk rare = chunks.save(chunk(active, 2, "Art. 3º", "Os dados e as tarifas.", unit(2)));
+		chunks.save(chunk(active, 3, "Art. 4º", "Os dados do pagamento.", unit(3)));
+		chunks.flush();
+
+		// "dados" is in every passage and "tarifas" in one of four: with at most half, only "tarifas" is searched
+		List<DocumentChunkRepository.NearestPassage> rareOnly = chunks.findHybridPassages(unit(0), "dados tarifas", 8,
+				new HybridSettings(50, 60, 1.0, 0.5, 1));
+		assertThat(rareOnly).filteredOn(found -> found.getKeywordRank() != null)
+			.extracting(DocumentChunkRepository.NearestPassage::getSection)
+			.containsExactly(rare.getSection());
+		assertThat(chunks.findHybridPassages(unit(0), "dados tarifas", 8, EVERY_WORD))
+			.filteredOn(found -> found.getKeywordRank() != null)
+			.hasSize(4);
+
+		// Weight 1: the passage in both lists comes first; weight 0: the vector list decides alone
+		assertThat(rareOnly.getFirst().getSection()).isEqualTo(rare.getSection());
+		assertThat(chunks.findHybridPassages(unit(0), "dados tarifas", 8, new HybridSettings(50, 60, 0.0, 0.5, 1))
+			.getFirst()
+			.getSection()).isEqualTo(closest.getSection());
+
+		// A question without rare words searches no keyword and keeps the vector list
+		assertThat(chunks.findHybridPassages(unit(0), "dados", 8, new HybridSettings(50, 60, 1.0, 0.5, 2)))
+			.extracting(DocumentChunkRepository.NearestPassage::getKeywordRank)
+			.containsOnlyNulls()
+			.hasSize(4);
 	}
 
 	/**
