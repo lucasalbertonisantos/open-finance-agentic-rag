@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { DocumentGroup } from '../data/documents'
 
 const REPOSITORY = 'https://github.com/lucasalbertonisantos/open-finance-agentic-rag'
 
@@ -67,7 +68,10 @@ const pt = {
     howHeading: 'Como funciona',
     features: [
       <>
-        <strong>10 documentos oficiais</strong> (resoluções, circulares, manuais e APIs) divididos por artigo, seção
+        <a href="#documentos">
+          <strong>10 documentos oficiais</strong>
+        </a>{' '}
+        (resoluções, circulares, manuais e APIs) divididos por artigo, seção
         ou endpoint, e atualizados automaticamente quando sai uma versão nova.
       </>,
       <>
@@ -82,6 +86,28 @@ const pt = {
         <strong>Avaliação contínua</strong>: 37 perguntas com gabarito medem a busca e as respostas a cada mudança.
       </>,
     ] as ReactNode[],
+    documentsHeading: 'Documentos usados',
+    documentsLead:
+      'O assistente responde somente com estes 10 documentos. Eles são baixados das fontes oficiais e indexados de novo quando sai uma versão nova; cada fonte citada mostra a versão usada.',
+    documentGroups: {
+      regulation: 'Normas',
+      manual: 'Manuais (Instruções Normativas BCB)',
+      api: 'Especificações de API (OpenAPI)',
+    } as Record<DocumentGroup, string>,
+    documentDescriptions: {
+      RES_CONJ_1: 'Regulamentação base: objetivos, participantes, escopo, consentimento e responsabilidades.',
+      CIRC_4015: 'Escopo dos dados e serviços compartilhados.',
+      RES_BCB_32: 'Requisitos técnicos e procedimentos operacionais para implementar o Open Finance.',
+      MANUAL_APIS: 'Regras das APIs do Open Finance.',
+      MANUAL_SECURITY: 'Requisitos de segurança.',
+      MANUAL_SCOPE: 'Detalhe dos dados e serviços que podem ser compartilhados.',
+      MANUAL_CX: 'Regras da jornada do cliente.',
+      API_CONSENTS: 'Criação, consulta, renovação e revogação de consentimentos.',
+      API_ACCOUNTS: 'Contas: saldos, limites e transações.',
+      API_RESOURCES: 'Recursos vinculados a um consentimento.',
+    } as Record<string, string>,
+    notCovered:
+      'Ficam de fora, por enquanto, as outras APIs (como pagamentos, cartões de crédito, empréstimos e investimentos), as outras normas e a documentação do portal do desenvolvedor do Open Finance Brasil. Perguntas sobre esses assuntos recebem a resposta de que os documentos não tratam deles.',
     resultsHeading: 'Resultados medidos',
     results: [
       { value: '86%', label: 'das fontes certas entre os trechos enviados ao modelo (eram 71% só com embeddings)' },
@@ -279,7 +305,10 @@ const en: Messages = {
     howHeading: 'How it works',
     features: [
       <>
-        <strong>10 official documents</strong> (resolutions, circulars, manuals and APIs), in Portuguese, split by
+        <a href="#documentos">
+          <strong>10 official documents</strong>
+        </a>{' '}
+        (resolutions, circulars, manuals and APIs), in Portuguese, split by
         article, section or endpoint, and updated automatically when a new version comes out.
       </>,
       <>
@@ -295,6 +324,28 @@ const en: Messages = {
         at every change.
       </>,
     ],
+    documentsHeading: 'Documents used',
+    documentsLead:
+      'The assistant answers only from these 10 documents, in Portuguese. They are downloaded from the official sources and indexed again when a new version comes out; each cited source shows the version used.',
+    documentGroups: {
+      regulation: 'Regulations',
+      manual: 'Manuals (Central Bank normative instructions)',
+      api: 'API specifications (OpenAPI)',
+    },
+    documentDescriptions: {
+      RES_CONJ_1: 'Base regulation: objectives, participants, scope, consent and responsibilities.',
+      CIRC_4015: 'Scope of the data and services shared.',
+      RES_BCB_32: 'Technical requirements and operational procedures to implement Open Finance.',
+      MANUAL_APIS: 'Rules of the Open Finance APIs.',
+      MANUAL_SECURITY: 'Security requirements.',
+      MANUAL_SCOPE: 'Detail of the data and services that can be shared.',
+      MANUAL_CX: 'Rules of the customer journey.',
+      API_CONSENTS: 'Creation, reading, renewal and revocation of consents.',
+      API_ACCOUNTS: 'Accounts: balances, limits and transactions.',
+      API_RESOURCES: 'Resources linked to a consent.',
+    },
+    notCovered:
+      'Not covered for now: the other APIs (such as payments, credit cards, loans and investments), the other regulations and the developer portal documentation of Open Finance Brasil. Questions about them get the answer that the documents do not cover the subject.',
     resultsHeading: 'Measured results',
     results: [
       { value: '86%', label: 'of the right sources among the passages sent to the model (71% with embeddings only)' },

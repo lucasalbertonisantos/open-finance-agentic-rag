@@ -1,6 +1,9 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { DOCUMENTS, type DocumentGroup } from '../data/documents'
 import { useI18n } from '../i18n/useI18n'
+
+const GROUPS: DocumentGroup[] = ['regulation', 'manual', 'api']
 
 /** Public page: what the project is, how to try it and how it works. */
 export function HomePage() {
@@ -51,6 +54,27 @@ export function HomePage() {
             <li key={index}>{feature}</li>
           ))}
         </ul>
+      </section>
+
+      <section className="card" id="documentos" aria-labelledby="documentos-titulo">
+        <h2 id="documentos-titulo">{home.documentsHeading}</h2>
+        <p>{home.documentsLead}</p>
+        {GROUPS.map((group) => (
+          <div key={group} className="document-group">
+            <h3>{home.documentGroups[group]}</h3>
+            <ul className="documents">
+              {DOCUMENTS.filter((document) => document.group === group).map((document) => (
+                <li key={document.code}>
+                  <a href={document.url} target="_blank" rel="noopener noreferrer">
+                    {document.name}
+                  </a>
+                  <span className="muted"> — {home.documentDescriptions[document.code]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <p className="muted not-covered">{home.notCovered}</p>
       </section>
 
       <section className="card">

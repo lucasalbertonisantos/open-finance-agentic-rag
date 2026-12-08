@@ -15,6 +15,21 @@ invented fact.
 
 This is a personal study project. It is not affiliated with Open Finance Brasil or Banco Central do Brasil.
 
+## Documents used
+
+The assistant answers only from these 10 official documents, in Portuguese. They are downloaded
+from the official sources and indexed again when a new version comes out (the list is in
+[`V3__insert_documents.sql`](backend/src/main/resources/db/migration/V3__insert_documents.sql)).
+
+| Kind | Documents |
+|---|---|
+| Regulations | Resolução Conjunta nº 1/2020, Circular nº 4.015/2020, Resolução BCB nº 32/2020 |
+| Manuals (Central Bank normative instructions) | APIs (IN BCB 615/2025), Security (IN BCB 720/2026), Data and service scope (IN BCB 759/2026), Customer experience (IN BCB 760/2026) |
+| API specifications (OpenAPI) | Consents, Accounts, Resources |
+
+Not covered for now: the other APIs (such as payments, credit cards, loans and investments), the
+other regulations and the developer portal documentation of Open Finance Brasil.
+
 ## Where to look
 
 | Topic | Where |

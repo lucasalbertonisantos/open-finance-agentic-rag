@@ -481,3 +481,22 @@ form .link-button {
   font-size: 0.9rem;
   color: var(--color-muted);
 }
+
+/* Documents used, on the home page */
+.document-group h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.documents {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.documents li {
+  margin: 0.3rem 0;
+}
+
+.not-covered {
+  margin-top: 1rem;
+}
