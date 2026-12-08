@@ -11,10 +11,10 @@ This is a personal study project. It is not affiliated with Open Finance Brasil 
 |---|---|
 | Base: Spring Boot, PostgreSQL + pgvector, Docker Compose | Done |
 | Indexing: chunks, multilingual embeddings, metadata | Planned |
-| Search: vector and hybrid | Planned |
+| Search: vector and hybrid | Done |
 | Accounts, authentication and monthly limits | Done |
 | Answers with citations (Claude via Spring AI) | Done |
-| Evaluation | Planned |
+| Evaluation | Search done; answers planned |
 | MCP server | Planned |
 | Agents: LangChain and LangGraph | Planned |
 | React interface and CI | Planned |

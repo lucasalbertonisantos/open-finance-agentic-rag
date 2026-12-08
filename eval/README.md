@@ -68,6 +68,27 @@ documents are the weakest (33% in the top 8). The best similarity of unanswerabl
 (0.812 to 0.864) overlaps the answerable ones (0.851 to 0.924), so it cannot decide alone that
 the documents do not answer.
 
+### Hybrid search (in production)
+
+The first hybrid search, with every word of the question and full weight, was worse than the
+vector one ([`results/search-20261208-184047`](results/search-20261208-184047/summary.md), MRR
+0.37): common words such as "dados" match most passages and brought long, generic ones to the
+top. Searching only the words present in at most 10% of the passages and weighing the keyword
+list 0.5 fixed it ([`results/search-20261208-190844`](results/search-20261208-190844/summary.md)):
+
+| Metric (top 8) | Vector | First hybrid | Hybrid |
+|---|---|---|---|
+| Source recall | 71% | 70% | 86% |
+| Document recall | 93% | 84% | 97% |
+| Questions with every source | 66% | 66% | 78% |
+| MRR@8 | 0.54 | 0.37 | 0.64 |
+
+The settings were chosen in a plateau of the grid, not at its single best point: with a word
+limit of 10%, every keyword weight from 0.3 to 0.5 gives an MRR of 0.64 to 0.66 and a source
+recall of 80% to 86%, with or without length compensation. A limit of 5% leaves out useful words
+and one of 20% lets in common ones. Every regulation, manual and API category improved; questions
+that need several documents remain the weakest (58%) and are the target of the agentic step.
+
 ## Phase B: answers (planned)
 
 Will ask the questions to `POST /api/questions` with a fixed model and grade the answers with a

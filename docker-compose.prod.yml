@@ -47,8 +47,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       OPENFINANCE_INGESTION_CRON: ${INGESTION_CRON:-0 0 3 * * *}
-      # Search of passages: VECTOR or HYBRID; VECTOR until the evaluation shows HYBRID is better
-      OPENFINANCE_SEARCH_MODE: ${SEARCH_MODE:-VECTOR}
+      # Search of passages: HYBRID (embeddings and keywords, better in the evaluation) or VECTOR
+      OPENFINANCE_SEARCH_MODE: ${SEARCH_MODE:-HYBRID}
       # Part of the container memory for the heap; the embedding model also needs native memory
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=${JAVA_MAX_RAM_PERCENTAGE:-50}
     volumes:
