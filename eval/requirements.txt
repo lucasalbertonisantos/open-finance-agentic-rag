@@ -1,0 +1,2 @@
+# Only Phase B needs it: the judge calls the Claude API
+anthropic==2.18.0

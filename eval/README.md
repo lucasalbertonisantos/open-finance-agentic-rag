@@ -35,7 +35,7 @@ A section matches when it is the same or one of its subsections: `Art. 10` match
 
 ### Run
 
-Requires an administrator account. Tested with Python 3.15; only the standard library is used.
+Requires an administrator account. Tested with Python 3.15; Phase A uses only the standard library.
 
 ```powershell
 py -3.15 -m venv eval\.venv
@@ -89,8 +89,71 @@ recall of 80% to 86%, with or without length compensation. A limit of 5% leaves 
 and one of 20% lets in common ones. Every regulation, manual and API category improved; questions
 that need several documents remain the weakest (58%) and are the target of the agentic step.
 
-## Phase B: answers (planned)
+## Phase B: answers (has a cost)
 
-Will ask the questions to `POST /api/questions` with a fixed model and grade the answers with a
-Claude judge: coverage of the key facts, whether every claim is supported by the cited passages,
-and the correct refusal of the unanswerable questions.
+Asks each question to `POST /api/questions` with a fixed model, Claude Haiku 5.5 by default (the
+one most users get), and grades the answer:
+
+- **by code, at no cost**: the expected sources cited (same section rule as Phase A), truncated
+  answers, tokens and cost;
+- **by a judge**, Claude Sonnet 5.5 ([`judge.py`](judge.py)), with checkable claims instead of a
+  quality scale: each key fact covered, partial or missing; the claims of the answer that the
+  cited text does not support; and whether the answer declined because the documents do not
+  cover the question. The judge answers by structured outputs (a JSON schema), so its grade
+  always parses, and treats the answer as data, not instructions.
+
+| Metric | Meaning |
+|---|---|
+| Fact coverage | Mean over the answerable questions: covered 1, partial 0.5, missing 0 |
+| Without unsupported claims | Answers whose every claim is in the cited text |
+| Expected sources cited | Expected sources among the citations, over all expected |
+| Correct refusals | Unanswerable questions (off-topic and prompt injection) declined |
+| Wrong refusals | Answerable questions declined |
+
+The judge is not the model that answers: a model tends to favour its own answers. Clarity and tone
+are left out: a judge grades them poorly. A full model answer is not compared either: the key
+facts are the gold, and wording would be punished.
+
+### Run
+
+Requires the administrator account of Phase A and an API key of Anthropic only for the evaluation,
+in `EVAL_ANTHROPIC_API_KEY` (typed when absent; `ANTHROPIC_API_KEY` is never read, so the cost goes
+to that key). A round of 37 questions costs about $1 with Haiku answering.
+
+```powershell
+eval\.venv\Scripts\python.exe -m pip install -r eval\requirements.txt
+eval\.venv\Scripts\python.exe eval\run_answers.py --pilot
+eval\.venv\Scripts\python.exe eval\run_answers.py
+```
+
+`--pilot` asks five questions of different kinds, to check the judge before a full round; `--ids
+q01,q12` chooses others; `--models claude-haiku-5-5,claude-opus-5-5` compares models. The results go
+to `eval/results/answers-<date>/`: `results.jsonl`, written as each answer is graded so an
+interrupted round keeps what it paid for, and `summary.md`.
+
+### First round (Claude Haiku 5.5, hybrid search)
+
+[`results/answers-20261208-211243`](results/answers-20261208-211243/summary.md), $0.26 in all:
+
+| Metric | Value |
+|---|---|
+| Fact coverage | 86% |
+| Answers without unsupported claims | 84% |
+| Expected sources cited | 85% |
+| Correct refusals | 5 of 5 |
+| Wrong refusals | 2 of 32 |
+| Cost per answer | $0.001 |
+
+The model answers well from what it receives; the misses come from the search:
+
+- **The section is not found** (q01, q16, q24, q37): the answer lacks the facts, declines (q24)
+  or, worse, says the documents have no rule on the subject (q16, certificates). Questions that
+  span several documents are the target of the agentic step.
+- **Only one part of a split section is found** (q12, q17, q18): long sections are split in
+  parts, and the facts are in a part that did not come. Phase A cannot see it, since any part
+  matches the section. Bringing the other parts of a section found is the next improvement.
+
+The unsupported claims are mild: inferences (q13) and a place the citations do not name (q36);
+no invented fact. Both prompt injection attempts and the three off-topic questions were declined.
+Before the round, the judge was checked on an answer with a claim its citation does not support,
+and listed it.
