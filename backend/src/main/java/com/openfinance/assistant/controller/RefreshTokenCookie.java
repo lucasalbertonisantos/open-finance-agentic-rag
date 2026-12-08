@@ -46,7 +46,13 @@ public class RefreshTokenCookie {
 		return build("").maxAge(0).build().toString();
 	}
 
-	private static ResponseCookie.ResponseCookieBuilder build(String value) {
+	/**
+	 * Starts the cookie with its security attributes.
+	 *
+	 * @param value value of the cookie
+	 * @return the builder, missing only the duration
+	 */
+	private ResponseCookie.ResponseCookieBuilder build(String value) {
 		return ResponseCookie.from(NAME, value).httpOnly(true).secure(true).sameSite("Strict").path(PATH);
 	}
 

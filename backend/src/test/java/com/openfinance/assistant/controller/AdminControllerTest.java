@@ -23,6 +23,7 @@ import com.openfinance.assistant.model.SearchResult;
 import com.openfinance.assistant.model.UsagePeriod;
 import com.openfinance.assistant.service.PassageSearchService;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -40,7 +41,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * Tests of {@link AdminController} with the real security rules and a mocked service.
  */
 @WebMvcTest(AdminController.class)
-@Import(SecurityConfig.class)
+@Import({ SecurityConfig.class, JwtUtils.class })
 @ActiveProfiles("test")
 class AdminControllerTest {
 

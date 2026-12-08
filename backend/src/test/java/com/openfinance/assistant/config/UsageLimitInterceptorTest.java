@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 
 import com.openfinance.assistant.entity.UsageKind;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -27,7 +28,7 @@ class UsageLimitInterceptorTest {
 
 	private final UsageLimitService usage = mock(UsageLimitService.class);
 
-	private final UsageLimitInterceptor interceptor = new UsageLimitInterceptor(usage);
+	private final UsageLimitInterceptor interceptor = new UsageLimitInterceptor(usage, new JwtUtils());
 
 	private final MockHttpServletRequest request = new MockHttpServletRequest();
 

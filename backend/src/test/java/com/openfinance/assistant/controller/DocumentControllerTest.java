@@ -24,6 +24,7 @@ import com.openfinance.assistant.model.IngestionReport;
 import com.openfinance.assistant.model.IngestionStep;
 import com.openfinance.assistant.service.DocumentManagementService;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -39,7 +40,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * of Spring, the real security rules and a mocked service. They need no database.
  */
 @WebMvcTest(DocumentController.class)
-@Import(SecurityConfig.class)
+@Import({ SecurityConfig.class, JwtUtils.class })
 @ActiveProfiles("test")
 class DocumentControllerTest {
 

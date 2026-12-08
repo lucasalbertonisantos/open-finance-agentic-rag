@@ -219,7 +219,7 @@ public class ApiExceptionHandler {
 	 * @param message description of the error
 	 * @return the error response
 	 */
-	private static ResponseEntity<ErrorResponse> error(HttpStatus status, String error, String message) {
+	private ResponseEntity<ErrorResponse> error(HttpStatus status, String error, String message) {
 		return ResponseEntity.status(status).body(new ErrorResponse(error, null, null, message));
 	}
 

@@ -10,6 +10,7 @@ import com.openfinance.assistant.dto.UsageResponse;
 import com.openfinance.assistant.dto.UserResponse;
 import com.openfinance.assistant.service.UsageLimitService;
 import com.openfinance.assistant.service.UserAccountService;
+import com.openfinance.assistant.utils.JwtUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,6 +44,8 @@ public class UserController {
 	private final UserAccountService accounts;
 
 	private final UsageLimitService usage;
+
+	private final JwtUtils jwtUtils;
 
 	/**
 	 * Registers a user and sends the confirmation code. The answer is the same whether the
@@ -130,7 +133,7 @@ public class UserController {
 	@Operation(summary = "Show the profile")
 	@GetMapping("/me")
 	public UserResponse profile(@AuthenticationPrincipal Jwt jwt) {
-		return UserResponse.of(accounts.profile(userId(jwt)));
+		return UserResponse.of(accounts.profile(jwtUtils.userId(jwt)));
 	}
 
 	/**
@@ -144,7 +147,7 @@ public class UserController {
 			+ "kept. The email cannot be changed.")
 	@PatchMapping("/me")
 	public UserResponse updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest body) {
-		return UserResponse.of(accounts.updateProfile(userId(jwt), body.name(), body.birthDate()));
+		return UserResponse.of(accounts.updateProfile(jwtUtils.userId(jwt), body.name(), body.birthDate()));
 	}
 
 	/**
@@ -158,7 +161,7 @@ public class UserController {
 	@PostMapping("/me/deletion")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	public MessageResponse requestDeletion(@AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
-		accounts.requestDeletion(userId(jwt), request.getRemoteAddr());
+		accounts.requestDeletion(jwtUtils.userId(jwt), request.getRemoteAddr());
 		return new MessageResponse("A confirmation code was sent to the email");
 	}
 
@@ -171,17 +174,7 @@ public class UserController {
 	@Operation(summary = "Show the usage", description = "Calls of the current period and the monthly limits.")
 	@GetMapping("/me/usage")
 	public UsageResponse usage(@AuthenticationPrincipal Jwt jwt) {
-		return UsageResponse.of(usage.overview(userId(jwt)));
-	}
-
-	/**
-	 * Reads the id of the user from the access token.
-	 *
-	 * @param jwt access token
-	 * @return the id of the user
-	 */
-	private static long userId(Jwt jwt) {
-		return Long.parseLong(jwt.getSubject());
+		return UsageResponse.of(usage.overview(jwtUtils.userId(jwt)));
 	}
 
 }

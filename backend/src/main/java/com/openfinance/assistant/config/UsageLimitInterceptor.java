@@ -2,6 +2,7 @@ package com.openfinance.assistant.config;
 
 import com.openfinance.assistant.entity.UsageKind;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,8 @@ public class UsageLimitInterceptor implements HandlerInterceptor {
 
 	private final UsageLimitService usage;
 
+	private final JwtUtils jwtUtils;
+
 	/**
 	 * Checks the user of an authenticated request; public requests pass.
 	 *
@@ -35,7 +38,7 @@ public class UsageLimitInterceptor implements HandlerInterceptor {
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
 		if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken token) {
-			long userId = Long.parseLong(token.getToken().getSubject());
+			long userId = jwtUtils.userId(token.getToken());
 			if (usage.checkOther(userId)) {
 				request.setAttribute(COUNTED_USER, userId);
 			}

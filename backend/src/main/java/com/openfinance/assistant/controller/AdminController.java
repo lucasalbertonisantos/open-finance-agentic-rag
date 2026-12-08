@@ -8,6 +8,7 @@ import com.openfinance.assistant.dto.ReleaseRequest;
 import com.openfinance.assistant.dto.SearchRequest;
 import com.openfinance.assistant.service.PassageSearchService;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,6 +36,8 @@ public class AdminController {
 
 	private final PassageSearchService search;
 
+	private final JwtUtils jwtUtils;
+
 	/**
 	 * Shows the monthly limit of questions of the service.
 	 *
@@ -59,7 +62,7 @@ public class AdminController {
 					+ "It lasts until the end of the month.")
 	@PutMapping("/query-capacity/release")
 	public QueryCapacityResponse release(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReleaseRequest body) {
-		return QueryCapacityResponse.of(usage.release(body.release(), Long.parseLong(jwt.getSubject())));
+		return QueryCapacityResponse.of(usage.release(body.release(), jwtUtils.userId(jwt)));
 	}
 
 	/**

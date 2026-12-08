@@ -33,6 +33,7 @@ import com.openfinance.assistant.model.UsageOverview;
 import com.openfinance.assistant.model.UsagePeriod;
 import com.openfinance.assistant.service.UsageLimitService;
 import com.openfinance.assistant.service.UserAccountService;
+import com.openfinance.assistant.utils.JwtUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -47,7 +48,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * Tests of {@link UserController} with the real security rules and a mocked service.
  */
 @WebMvcTest(UserController.class)
-@Import(SecurityConfig.class)
+@Import({ SecurityConfig.class, JwtUtils.class })
 @ActiveProfiles("test")
 class UserControllerTest {
 

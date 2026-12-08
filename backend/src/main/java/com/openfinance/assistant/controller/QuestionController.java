@@ -1,12 +1,9 @@
 package com.openfinance.assistant.controller;
 
 import com.openfinance.assistant.dto.AnswerResponse;
-import java.util.List;
-
-import com.openfinance.assistant.config.SecurityConfig;
 import com.openfinance.assistant.dto.QuestionRequest;
-import com.openfinance.assistant.entity.UserRole;
 import com.openfinance.assistant.service.QuestionService;
+import com.openfinance.assistant.utils.JwtUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +27,8 @@ public class QuestionController {
 
 	private final QuestionService questions;
 
+	private final JwtUtils jwtUtils;
+
 	/**
 	 * Answers a question.
 	 *
@@ -45,19 +44,8 @@ public class QuestionController {
 	@PostMapping
 	public AnswerResponse ask(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody QuestionRequest body,
 			HttpServletRequest request) {
-		return AnswerResponse.of(questions.ask(Long.parseLong(jwt.getSubject()), request.getRemoteAddr(),
-				body.question(), body.model()), isAdmin(jwt));
-	}
-
-	/**
-	 * Checks whether the access token belongs to an administrator.
-	 *
-	 * @param jwt access token
-	 * @return {@code true} if it has the administrator role
-	 */
-	private static boolean isAdmin(Jwt jwt) {
-		List<String> roles = jwt.getClaimAsStringList(SecurityConfig.ROLES_CLAIM);
-		return roles != null && roles.contains(UserRole.ADMIN.name());
+		return AnswerResponse.of(questions.ask(jwtUtils.userId(jwt), request.getRemoteAddr(), body.question(),
+				body.model()), jwtUtils.isAdmin(jwt));
 	}
 
 }

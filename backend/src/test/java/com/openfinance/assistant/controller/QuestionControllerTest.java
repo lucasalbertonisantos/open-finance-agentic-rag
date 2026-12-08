@@ -27,6 +27,7 @@ import com.openfinance.assistant.model.AnswerCitation;
 import com.openfinance.assistant.model.TokenUsage;
 import com.openfinance.assistant.service.QuestionService;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -41,7 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * Tests of {@link QuestionController} with the real security rules and a mocked service.
  */
 @WebMvcTest(QuestionController.class)
-@Import(SecurityConfig.class)
+@Import({ SecurityConfig.class, JwtUtils.class })
 @ActiveProfiles("test")
 class QuestionControllerTest {
 

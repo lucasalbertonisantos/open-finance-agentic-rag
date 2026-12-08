@@ -17,6 +17,7 @@ import com.openfinance.assistant.exception.InvalidCredentialsException;
 import com.openfinance.assistant.model.AuthTokens;
 import com.openfinance.assistant.service.AuthService;
 import com.openfinance.assistant.service.UsageLimitService;
+import com.openfinance.assistant.utils.JwtUtils;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +34,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * Tests of {@link AuthController} with the real security rules and a mocked service.
  */
 @WebMvcTest(AuthController.class)
-@Import({ SecurityConfig.class, RefreshTokenCookie.class })
+@Import({ SecurityConfig.class, RefreshTokenCookie.class, JwtUtils.class })
 @ActiveProfiles("test")
 class AuthControllerTest {
 
