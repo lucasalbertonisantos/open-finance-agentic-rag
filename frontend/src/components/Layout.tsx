@@ -53,7 +53,15 @@ export function Layout() {
       <main className="main">
         <Outlet />
       </main>
-      <footer className="footer">{t.layout.footer}</footer>
+      <footer className="footer">
+        <p>{t.layout.footer}</p>
+        <p className="author">
+          {t.layout.developedBy}
+          <a href={t.layout.authorSite} target="_blank" rel="noopener noreferrer">
+            <img src="/albertoni-logo.svg" alt="Albertoni" width="113" height="19" />
+          </a>
+        </p>
+      </footer>
     </div>
   )
 }

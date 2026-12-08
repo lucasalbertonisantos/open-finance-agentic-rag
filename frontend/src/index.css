@@ -103,6 +103,24 @@ h2 {
   border-top: 1px solid var(--color-border);
 }
 
+.footer p {
+  margin: 0;
+}
+
+.footer .author {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.footer .author img {
+  display: block;
+  height: 19px;
+  width: auto;
+}
+
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);

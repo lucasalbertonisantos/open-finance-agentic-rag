@@ -13,6 +13,8 @@ describe('language of the interface', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pergunte sobre o Open Finance Brasil')
     expect(screen.getByRole('combobox', { name: 'Idioma' })).toHaveValue('pt')
     expect(document.documentElement.lang).toBe('pt-BR')
+    expect(screen.getByText('Desenvolvido por')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Albertoni' })).toHaveAttribute('href', 'https://albertoni.com.br/pt-br/')
   })
 
   it('shows English to a browser in any other language', () => {
@@ -23,6 +25,8 @@ describe('language of the interface', () => {
     expect(screen.getByRole('link', { name: 'Sign up and try it' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en-US')
     expect(document.title).toContain('answers with sources')
+    expect(screen.getByText('Developed by')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Albertoni' })).toHaveAttribute('href', 'https://albertoni.com.br/en/')
   })
 
   it('changes the language in the header and keeps the choice for the next visit', async () => {
