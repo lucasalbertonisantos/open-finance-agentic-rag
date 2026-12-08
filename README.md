@@ -1,7 +1,17 @@
 # open-finance-agentic-rag
 
-An assistant, under construction, that will answer developers' questions about Open Finance Brasil
-regulations, manuals and API specifications, citing the document and version used.
+An assistant that answers developers' questions about Open Finance Brasil regulations, manuals and
+API specifications, citing the exact text, document and version used. When the documents do not
+answer, it says so.
+
+**Try it: [rag.lucasalbertoni.dev](https://rag.lucasalbertoni.dev)**: create an account, paste the
+code sent by email and ask (30 questions a month). The API is documented in
+[Swagger](https://rag.lucasalbertoni.dev/swagger-ui/index.html).
+
+How well it works is measured, not assumed: the [evaluation](eval/README.md) checks the search and
+the answers against 37 questions with gold answers. The hybrid search finds 86% of the expected
+sources (71% with embeddings only), and the answers state 90% of the expected facts with no
+invented fact.
 
 This is a personal study project. It is not affiliated with Open Finance Brasil or Banco Central do Brasil.
 
@@ -10,14 +20,14 @@ This is a personal study project. It is not affiliated with Open Finance Brasil 
 | Step | State |
 |---|---|
 | Base: Spring Boot, PostgreSQL + pgvector, Docker Compose | Done |
-| Indexing: chunks, multilingual embeddings, metadata | Planned |
+| Indexing: chunks, multilingual embeddings, metadata | Done |
 | Search: vector and hybrid | Done |
 | Accounts, authentication and monthly limits | Done |
 | Answers with citations (Claude via Spring AI) | Done |
 | Evaluation: search and answers | Done |
+| React interface and CI | Done |
 | MCP server | Planned |
 | Agents: LangChain and LangGraph | Planned |
-| React interface and CI | Planned |
 
 ## Run
 
@@ -89,6 +99,20 @@ to Claude Haiku 5.5 (`openfinance.answer.tiers`). Administrators can send `"mode
 (`openfinance.answer.admin-model`), and their questions do not move the tiers. Without active
 documents the answer says so without calling the model. Only answered questions count for the
 limits.
+
+## Interface
+
+The site in [`frontend/`](frontend/README.md) is a React and TypeScript application: signup and
+activation, login, questions with the cited sources, and the account with the usage of the month.
+In production, Caddy serves it and sends `/api` to the backend, on the same address. The browser
+keeps the refresh token only in an HttpOnly cookie.
+
+```
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173, API of production; API_TARGET=http://localhost:8080 for a local one
+npm run test:coverage
+```
 
 ## Test
 

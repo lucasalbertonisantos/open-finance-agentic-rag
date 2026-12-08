@@ -10,7 +10,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *        them
  * @param from address of the sender, such as {@code noreply@example.com}; required to send
  * @param fromName name shown with the sender
+ * @param siteUrl address of the site, such as {@code https://example.com}, whose pages the emails
+ *        point to for pasting the codes
  */
 @ConfigurationProperties("openfinance.mail")
-public record MailProperties(String provider, String from, String fromName) {
+public record MailProperties(String provider, String from, String fromName, String siteUrl) {
 }

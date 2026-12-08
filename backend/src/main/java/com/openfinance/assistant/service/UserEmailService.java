@@ -2,6 +2,7 @@ package com.openfinance.assistant.service;
 
 import java.time.LocalDate;
 
+import com.openfinance.assistant.config.MailProperties;
 import com.openfinance.assistant.config.UsageProperties;
 import com.openfinance.assistant.config.UserProperties;
 import com.openfinance.assistant.entity.AppUser;
@@ -10,8 +11,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * Writes the emails sent to the users. The codes are pasted in the API, not opened as links,
- * so an email scanner that opens links cannot confirm an action by mistake.
+ * Writes the emails sent to the users. The codes are pasted in a page of the site or in the
+ * API, not opened as links, so an email scanner that opens links cannot confirm an action by
+ * mistake.
  */
 @Slf4j
 @Service
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Service;
 public class UserEmailService {
 
 	private final EmailSender sender;
+
+	private final MailProperties mail;
 
 	private final UserProperties users;
 
@@ -34,12 +38,14 @@ public class UserEmailService {
 		sender.send(user.getEmail(), "Confirm your registration", """
 				Hello %s,
 
-				To confirm your registration, send this code to POST /api/users/activation within %d minutes:
+				To confirm your registration, paste this code in %s/ativar within %d minutes:
 
 				%s
 
-				The answer brings your password. Store it safely: it is shown only once and cannot be \
-				recovered. If you lose it, ask for a new one in POST /api/users/password-reset.
+				The page shows your password and logs you in. Store the password safely: it is shown \
+				only once and cannot be recovered. If you lose it, ask for a new one in %s/nova-senha.
+
+				Developers can send the code to POST /api/users/activation instead.
 
 				Usage rules:
 				- Up to %d questions to the assistant per month. When more than one user calls from the \
@@ -53,8 +59,8 @@ public class UserEmailService {
 				restores it with the new data; after that it is deleted for good.
 
 				If you did not ask for this registration, ignore this email.
-				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token, usage.queryLimit(),
-				usage.sharedIpQueryLimit(), usage.otherLimit(),
+				""".formatted(user.getName(), site(), users.tokenValidity().toMinutes(), token, site(),
+				usage.queryLimit(), usage.sharedIpQueryLimit(), usage.otherLimit(),
 				users.retentionAfterDeletion().toDays()));
 	}
 
@@ -68,14 +74,26 @@ public class UserEmailService {
 		sender.send(user.getEmail(), "New password requested", """
 				Hello %s,
 
-				Someone asked for a new password for your account. To confirm, send this code to \
-				POST /api/users/password-reset/confirmation within %d minutes:
+				Someone asked for a new password for your account. To confirm, paste this code in \
+				%s/nova-senha, under "Já tenho um código", within %d minutes:
 
 				%s
 
+				Developers can send it to POST /api/users/password-reset/confirmation instead.
+
 				If it was not you, ignore this email: your current password remains valid until the \
 				code is confirmed.
-				""".formatted(user.getName(), users.tokenValidity().toMinutes(), token));
+				""".formatted(user.getName(), site(), users.tokenValidity().toMinutes(), token));
+	}
+
+	/**
+	 * Gives the address of the site without a final slash.
+	 *
+	 * @return the address of the site
+	 */
+	private String site() {
+		String url = mail.siteUrl();
+		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
 	}
 
 	/**

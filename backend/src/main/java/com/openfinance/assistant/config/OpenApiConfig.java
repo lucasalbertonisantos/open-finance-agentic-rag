@@ -30,7 +30,8 @@ public class OpenApiConfig {
 			.info(new Info().title("Open Finance Agentic RAG")
 				.version("v1")
 				.description("""
-						Assistant for the Open Finance Brasil regulations, manuals and API specifications.
+						Assistant for the Open Finance Brasil regulations, manuals and API specifications. \
+						The site at the root of this address is the easiest way to try it.
 
 						To call the protected APIs: register in POST /api/users, confirm with the code sent \
 						by email in POST /api/users/activation, log in with POST /api/auth/login and paste \

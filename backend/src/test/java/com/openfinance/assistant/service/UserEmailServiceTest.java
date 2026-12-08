@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 
 import com.openfinance.assistant.UserFixtures;
+import com.openfinance.assistant.config.MailProperties;
 import com.openfinance.assistant.config.UsageProperties;
 import com.openfinance.assistant.config.UserProperties;
 import com.openfinance.assistant.entity.AppUser;
@@ -22,9 +23,13 @@ import org.mockito.ArgumentCaptor;
  */
 class UserEmailServiceTest {
 
+	/** A site address with a final slash, which the emails remove. */
+	private static final MailProperties SITE = new MailProperties("log", "noreply@example.com", "Name",
+			"https://rag.example.com/");
+
 	private final EmailSender sender = mock(EmailSender.class);
 
-	private final UserEmailService emails = new UserEmailService(sender,
+	private final UserEmailService emails = new UserEmailService(sender, SITE,
 			new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), ""),
 			new UsageProperties(30, 60, 100, 1500));
 
@@ -38,6 +43,8 @@ class UserEmailServiceTest {
 		emails.sendActivation(user, "CODE-123");
 
 		assertThat(body("Confirm your registration")).contains("Hello Ana", "CODE-123", "within 30 minutes",
+				"paste this code in https://rag.example.com/ativar", "https://rag.example.com/nova-senha",
+				"POST /api/users/activation",
 				"Up to 30 questions", "up to 60 questions per month in total", "Up to 100 calls",
 				"Only successful calls", "first day of every month (UTC)", "email cannot be changed",
 				"kept for 30 days", "cannot be recovered");
@@ -51,6 +58,7 @@ class UserEmailServiceTest {
 		emails.sendPasswordReset(user, "CODE-456");
 
 		assertThat(body("New password requested")).contains("CODE-456", "within 30 minutes", "If it was not you",
+				"https://rag.example.com/nova-senha", "Já tenho um código", "POST /api/users/password-reset/confirmation",
 				"current password remains valid");
 	}
 
@@ -72,12 +80,12 @@ class UserEmailServiceTest {
 	 */
 	@Test
 	void tellsTheAdministratorThatTheServiceLimitWasReached() {
-		new UserEmailService(sender, new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), ""),
+		new UserEmailService(sender, SITE, new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), ""),
 				new UsageProperties(30, 60, 100, 1500))
 			.sendServiceLimitReached(1500, LocalDate.of(2027, 1, 1));
 		verifyNoInteractions(sender);
 
-		new UserEmailService(sender,
+		new UserEmailService(sender, SITE,
 				new UserProperties(Duration.ofMinutes(30), 18, 3, 10, Duration.ofDays(30), "Admin@Example.com"),
 				new UsageProperties(30, 60, 100, 1500))
 			.sendServiceLimitReached(1500, LocalDate.of(2027, 1, 1));

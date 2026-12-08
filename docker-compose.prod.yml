@@ -41,6 +41,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       MAIL_PROVIDER: smtp
+      # Pages of the site where the codes of the emails are pasted
+      SITE_URL: https://${APP_DOMAIN}
       MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
       MAIL_USERNAME: ${MAIL_USERNAME:?Set MAIL_USERNAME in .env}
       MAIL_PASSWORD: ${MAIL_PASSWORD:?Set MAIL_PASSWORD in .env}
@@ -59,8 +61,10 @@ services:
     mem_limit: ${BACKEND_MEMORY:-2560m}
     logging: *logging
 
+  # Caddy with the site built in (frontend/Dockerfile): HTTPS, the site and the proxy to the API
   caddy:
-    image: caddy:2
+    build: ./frontend
+    image: open-finance-site
     restart: unless-stopped
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}

@@ -1,5 +1,6 @@
 # HTTPS for the application: Caddy gets and renews the certificate from Let's Encrypt.
-# It sends the client IP to the backend in X-Forwarded-For and ignores the one sent by clients.
+# It serves the site (React, built into the image, see frontend/Dockerfile) and sends the API to
+# the backend, with the client IP in X-Forwarded-For; the one sent by clients is ignored.
 {
 	email {$ACME_EMAIL}
 }
@@ -7,13 +8,31 @@
 {$APP_DOMAIN} {
 	encode zstd gzip
 
-	reverse_proxy backend:8080
-
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
 		-Server
+	}
+
+	# The API, its documentation (Swagger) and the health check
+	@backend path /api/* /swagger-ui/* /swagger-ui.html /v3/api-docs /v3/api-docs/* /actuator/health
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	# Everything else is the site: the files built by Vite, and index.html for the routes of React
+	handle {
+		root * /srv
+		# Only files of this address, no inline script or style: an injected script cannot run
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# The built files have a hash in the name and never change; index.html is checked every time
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
 	}
 }

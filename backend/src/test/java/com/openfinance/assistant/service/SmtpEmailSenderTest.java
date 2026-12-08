@@ -23,7 +23,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 class SmtpEmailSenderTest {
 
 	private static final MailProperties PROPERTIES = new MailProperties("smtp", "noreply@example.com",
-			"Open Finance Agentic RAG");
+			"Open Finance Agentic RAG", "https://example.com");
 
 	private final GreenMail server = new GreenMail(ServerSetupTest.SMTP);
 
@@ -86,10 +86,10 @@ class SmtpEmailSenderTest {
 	void requiresTheSenderAddress() {
 		JavaMailSenderImpl mailSender = sender(server.getSmtp().getPort());
 
-		assertThatThrownBy(() -> new SmtpEmailSender(mailSender, new MailProperties("smtp", " ", "Name")))
+		assertThatThrownBy(() -> new SmtpEmailSender(mailSender, new MailProperties("smtp", " ", "Name", "https://example.com")))
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessage("openfinance.mail.from is required to send emails");
-		assertThatThrownBy(() -> new SmtpEmailSender(mailSender, new MailProperties("smtp", null, "Name")))
+		assertThatThrownBy(() -> new SmtpEmailSender(mailSender, new MailProperties("smtp", null, "Name", "https://example.com")))
 			.isInstanceOf(IllegalStateException.class);
 	}
 

@@ -1,12 +1,13 @@
 # Deploy to AWS Lightsail
 
-One Linux server runs everything with Docker Compose: Caddy (HTTPS), the backend, PostgreSQL with
-pgvector and a daily backup. Only ports 80 and 443 are open to the internet; the backend and the
+One Linux server runs everything with Docker Compose: Caddy (HTTPS and the React site), the
+backend, PostgreSQL with pgvector and a daily backup. Only ports 80 and 443 are open to the internet; the backend and the
 database are reachable only inside Docker. The answers come from the Anthropic API and the emails
 go through the Hostinger mailbox.
 
 ```
-Internet ──443──▶ Caddy ──▶ backend (Spring Boot + embedding model) ──▶ PostgreSQL + pgvector
+Internet ──443──▶ Caddy ──/api──▶ backend (Spring Boot + embedding model) ──▶ PostgreSQL + pgvector
+                  (site)
                                 │                                          ▲
                                 ├──▶ Anthropic API (answers)               │
                                 └──▶ smtp.hostinger.com (emails)     backup (daily pg_dump) ──▶ S3
@@ -132,10 +133,12 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml logs -f
 ```
 
-The first build downloads the dependencies and takes several minutes. Then:
+The first build downloads the dependencies and takes several minutes. It builds two images: the
+backend, and Caddy with the site built in (`frontend/Dockerfile`). Then:
 
 ```sh
 curl https://rag.lucasalbertoni.dev/actuator/health   # {"status":"UP",...}
+curl -I https://rag.lucasalbertoni.dev/              # 200, with Content-Security-Policy
 docker compose -f docker-compose.prod.yml logs backup  # "Backup copied to s3://..."
 ```
 
@@ -164,6 +167,10 @@ UTC.
 - **Update**: `git pull && docker compose -f docker-compose.prod.yml up -d --build`. On a 2 GB
   server, stop the backend first (`docker compose -f docker-compose.prod.yml stop backend`), so the
   build does not compete with it for memory.
+- **Caddyfile**: after changing it, check it before the restart:
+  `docker compose -f docker-compose.prod.yml run --rm caddy caddy validate --config /etc/caddy/Caddyfile`.
+- **Emails**: the codes point to the pages of the site (`SITE_URL`, from `APP_DOMAIN`), where they
+  are pasted; they are never links, so a scanner that opens links cannot confirm anything.
 - **Logs**: `docker compose -f docker-compose.prod.yml logs -f backend`.
 - **Backups**: one file a day in `backups/` for 7 days, and in S3 under `daily/` for 30 days.
 - **Restore** a backup into an empty database:
