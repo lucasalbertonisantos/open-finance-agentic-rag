@@ -99,4 +99,45 @@ describe('AskPage', () => {
     expect(screen.queryByText('Fontes', { exact: false })).not.toBeInTheDocument()
     expect(screen.queryByText(/Respondido por/)).not.toBeInTheDocument()
   })
+
+  it('shows each passage once, with every text quoted from it', async () => {
+    const cite = (section: string, citedText: string) => ({
+      document: 'API_CONSENTS',
+      documentName: 'API Consents',
+      version: '3.4.0',
+      section,
+      citedText,
+    })
+    fakeApi({
+      'GET /api/users/me': { status: 200, body: user },
+      'GET /api/users/me/usage': { status: 200, body: usage },
+      'POST /api/questions': {
+        status: 200,
+        body: {
+          ...answer,
+          citations: [
+            cite('Schema: CreateConsentExtensions', 'data e hora\nde expiração'),
+            cite('Schema: CreateConsentExtensions', 'formato RFC-3339'),
+            cite('Schema: CreateConsentExtensions', 'data e hora de expiração'),
+            cite('Schema: ResponseConsentRead', 'status AUTHORISED'),
+          ],
+        },
+      },
+    })
+    renderApp('/perguntar', { loggedIn: true })
+
+    await ask('Qual o prazo?')
+
+    const sources = await screen.findByRole('region', { name: 'Fontes' })
+    expect(within(sources).getByRole('heading', { name: 'Fontes (2)' })).toBeInTheDocument()
+    const items = within(sources).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Schema: CreateConsentExtensions')
+    expect(within(items[0]).getAllByText(/expiração|RFC-3339/).map((quote) => quote.textContent)).toEqual([
+      'data e hora de expiração',
+      'formato RFC-3339',
+    ])
+    expect(items[1]).toHaveTextContent('Schema: ResponseConsentRead')
+  })
 })
+
