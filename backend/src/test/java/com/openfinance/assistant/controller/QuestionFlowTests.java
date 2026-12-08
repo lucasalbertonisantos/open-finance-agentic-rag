@@ -159,8 +159,8 @@ class QuestionFlowTests {
 	}
 
 	/**
-	 * Checks that an administrator chooses the model without using the tiers, and that a user
-	 * cannot choose it.
+	 * Checks that an administrator chooses the model without using the tiers, gets the cheapest
+	 * without a choice, and that a user cannot choose it.
 	 */
 	@Test
 	void letsOnlyAdministratorsChooseTheModel() throws Exception {
@@ -169,7 +169,9 @@ class QuestionFlowTests {
 		String user = login(user("bia@example.com", UserRole.USER));
 		String withModel = "{\"question\": \"Qual o prazo?\", \"model\": \"claude-haiku-5-5\"}";
 
-		ask(admin, withModel).andExpect(status().isOk()).andExpect(jsonPath("$.model").value("claude-haiku-5-5"));
+		ask(admin, "{\"question\": \"Qual o prazo?\", \"model\": \"claude-sonnet-5-5\"}").andExpect(status().isOk())
+			.andExpect(jsonPath("$.model").value("claude-sonnet-5-5"));
+		ask(admin, QUESTION).andExpect(status().isOk()).andExpect(jsonPath("$.model").value("claude-haiku-5-5"));
 		ask(admin, "{\"question\": \"Qual o prazo?\", \"model\": \"gpt-5\"}").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error").value("UNSUPPORTED_MODEL"));
 		ask(user, withModel).andExpect(status().isForbidden())
@@ -177,7 +179,7 @@ class QuestionFlowTests {
 		ask(user, QUESTION).andExpect(status().isOk()).andExpect(jsonPath("$.model").value("claude-opus-5-5"));
 
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM api_usage WHERE kind = 'QUERY'", Long.class))
-			.isEqualTo(2);
+			.isEqualTo(3);
 	}
 
 	/**

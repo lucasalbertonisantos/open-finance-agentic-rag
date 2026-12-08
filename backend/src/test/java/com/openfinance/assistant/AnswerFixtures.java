@@ -39,7 +39,7 @@ public final class AnswerFixtures {
 	public static AnswerProperties properties() {
 		return new AnswerProperties(
 				List.of(new ModelTier(OPUS, 1), new ModelTier(SONNET, 5), new ModelTier(HAIKU, null)),
-				List.of(OPUS, SONNET, HAIKU), 8, 4096, "medium");
+				List.of(OPUS, SONNET, HAIKU), HAIKU, 8, 4096, "medium");
 	}
 
 }

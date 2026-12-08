@@ -56,7 +56,18 @@ class ModelSelectionServiceTest {
 			.thenReturn(asked);
 
 		assertThat(service.choose(false, null)).isEqualTo(model);
-		assertThat(service.choose(true, " ")).isEqualTo(model);
+		assertThat(service.choose(false, " ")).isEqualTo(model);
+	}
+
+	/**
+	 * Checks that an administrator who does not choose gets the model of administrators, the
+	 * cheapest, whatever the tier of the month.
+	 */
+	@Test
+	void givesAdministratorsTheirModelWithoutAChoice() {
+		assertThat(service.choose(true, null)).isEqualTo(HAIKU);
+		assertThat(service.choose(true, " ")).isEqualTo(HAIKU);
+		verifyNoInteractions(usage);
 	}
 
 	/**
@@ -65,7 +76,7 @@ class ModelSelectionServiceTest {
 	@Test
 	void usesTheLastTierAfterEveryLimit() {
 		AnswerProperties limited = new AnswerProperties(List.of(new ModelTier(OPUS, 1), new ModelTier(SONNET, 2)),
-				List.of(OPUS, SONNET), 8, 4096, "medium");
+				List.of(OPUS, SONNET), SONNET, 8, 4096, "medium");
 		when(usage.countByKindAndCreatedAtGreaterThanEqualAndUserRoleNot(UsageKind.QUERY, MONTH_START,
 				UserRole.ADMIN))
 			.thenReturn(10L);

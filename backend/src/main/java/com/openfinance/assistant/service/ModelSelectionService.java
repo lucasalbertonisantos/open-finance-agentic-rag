@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Chooses the model of each question. The questions of the month of all users, without the
  * administrators, go through the configured tiers: by default the first one goes to Claude Opus,
  * the next five to Claude Sonnet and the rest to Claude Haiku. An administrator can choose any
- * allowed model instead.
+ * allowed model instead; without a choice, the configured model of administrators answers, the
+ * cheapest by default.
  */
 @Service
 @RequiredArgsConstructor
@@ -51,6 +52,9 @@ public class ModelSelectionService {
 						"Model " + requested + " is not allowed; use one of " + properties.allowedModels());
 			}
 			return requested;
+		}
+		if (admin) {
+			return properties.adminModel();
 		}
 		long asked = usage.countByKindAndCreatedAtGreaterThanEqualAndUserRoleNot(UsageKind.QUERY,
 				UsagePeriod.containing(LocalDate.now(clock)).startInstant(), UserRole.ADMIN);
