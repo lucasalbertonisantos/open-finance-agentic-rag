@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { usersApi } from '../api/endpoints'
 import { Alert } from '../components/Alert'
 import { GeneratedPassword } from '../components/GeneratedPassword'
+import { useI18n } from '../i18n/useI18n'
 import { errorMessage } from '../utils/errorMessages'
 
 /**
@@ -10,11 +11,12 @@ import { errorMessage } from '../utils/errorMessages'
  * comes from the email with the code goes straight to the second step.
  */
 export function PasswordResetPage() {
+  const { t } = useI18n()
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [sending, setSending] = useState(false)
 
   async function run(action: () => Promise<void>) {
@@ -23,7 +25,7 @@ export function PasswordResetPage() {
     try {
       await action()
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(failure)
     } finally {
       setSending(false)
     }
@@ -45,7 +47,7 @@ export function PasswordResetPage() {
   if (password !== null) {
     return (
       <div className="card narrow">
-        <h1>Nova senha</h1>
+        <h1>{t.reset.done}</h1>
         <GeneratedPassword password={password} email={email.trim() || undefined} />
       </div>
     )
@@ -53,38 +55,38 @@ export function PasswordResetPage() {
 
   return (
     <div className="card narrow">
-      <h1>Esqueci a senha</h1>
-      {error !== null && <Alert kind="error">{error}</Alert>}
+      <h1>{t.reset.heading}</h1>
+      {error !== null && <Alert kind="error">{errorMessage(error, t)}</Alert>}
       {step === 'email' ? (
         <form onSubmit={requestCode}>
-          <p className="muted">Enviaremos um código para o seu email. A senha atual continua valendo até você confirmar.</p>
+          <p className="muted">{t.reset.lead}</p>
           <label>
-            Email
+            {t.reset.email}
             <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <button type="submit" disabled={sending}>
-            {sending ? 'Enviando…' : 'Enviar código'}
+            {sending ? t.reset.sending : t.reset.submit}
           </button>
           <button type="button" className="link-button" onClick={() => setStep('code')}>
-            Já tenho um código
+            {t.reset.haveCode}
           </button>
         </form>
       ) : (
         <form onSubmit={confirm}>
           {email.trim() !== '' && (
-            <Alert kind="info">Se o email tiver uma conta, você vai receber um código em instantes.</Alert>
+            <Alert kind="info">{t.reset.sent}</Alert>
           )}
           <label>
-            Código recebido por email
+            {t.reset.code}
             <input type="text" required maxLength={100} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
           <button type="submit" disabled={sending}>
-            {sending ? 'Confirmando…' : 'Gerar nova senha'}
+            {sending ? t.reset.confirming : t.reset.confirm}
           </button>
         </form>
       )}
       <p className="links">
-        <Link to="/login">Voltar ao login</Link>
+        <Link to="/login">{t.reset.back}</Link>
       </p>
     </div>
   )

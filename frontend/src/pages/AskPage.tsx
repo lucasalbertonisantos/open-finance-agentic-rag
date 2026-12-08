@@ -4,25 +4,17 @@ import type { AnswerResponse, Usage } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { Alert } from '../components/Alert'
 import { AnswerView } from '../components/AnswerView'
+import { useI18n } from '../i18n/useI18n'
 import { errorMessage } from '../utils/errorMessages'
 import { formatDate } from '../utils/format'
 
 const MAX_LENGTH = 2000
 
-/** Models an administrator can choose; empty lets the backend choose by the monthly tiers. */
+/** Models an administrator can choose; the automatic option lets the backend choose by the monthly tiers. */
 const MODELS = [
-  { value: '', label: 'Automático' },
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
-]
-
-const EXAMPLES = [
-  'Qual o prazo de validade de um consentimento?',
-  'Qual o status de um consentimento logo após ser criado e o que acontece se o cliente não confirmar?',
-  'Quais são os limites mínimos de transações por minuto que as instituições devem suportar?',
-  'Como obter o saldo de uma conta pela API?',
-  'Existe ambiente de teste para fazer a integração com o Open Finance?',
 ]
 
 interface Exchange {
@@ -32,11 +24,12 @@ interface Exchange {
 
 export function AskPage() {
   const { isAdmin } = useAuth()
+  const { language, t } = useI18n()
   const [question, setQuestion] = useState('')
   const [model, setModel] = useState('')
   const [history, setHistory] = useState<Exchange[]>([])
   const [usage, setUsage] = useState<Usage | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [asking, setAsking] = useState(false)
 
   useEffect(() => {
@@ -60,7 +53,7 @@ export function AskPage() {
       setQuestion('')
       setUsage((previous) => (previous === null ? null : { ...previous, queries: previous.queries + 1 }))
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(failure)
     } finally {
       setAsking(false)
     }
@@ -81,7 +74,7 @@ export function AskPage() {
   return (
     <div className="ask">
       <form className="card" onSubmit={submit}>
-        <label htmlFor="question">Sua pergunta sobre o Open Finance Brasil</label>
+        <label htmlFor="question">{t.ask.label}</label>
         <textarea
           id="question"
           rows={4}
@@ -89,16 +82,15 @@ export function AskPage() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={sendWithCtrlEnter}
-          placeholder="Ex.: Qual o prazo de validade de um consentimento?"
+          placeholder={t.ask.placeholder}
         />
         <div className="ask-actions">
-          <span className="muted">
-            {question.length}/{MAX_LENGTH} · Ctrl+Enter envia
-          </span>
+          <span className="muted">{t.ask.counter(question.length, MAX_LENGTH)}</span>
           {isAdmin && (
             <label className="inline">
-              Modelo
+              {t.ask.model}
               <select value={model} onChange={(e) => setModel(e.target.value)}>
+                <option value="">{t.ask.automatic}</option>
                 {MODELS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -108,22 +100,23 @@ export function AskPage() {
             </label>
           )}
           <button type="submit" disabled={asking || question.trim().length === 0}>
-            {asking ? 'Pesquisando nos documentos…' : 'Perguntar'}
+            {asking ? t.ask.asking : t.ask.submit}
           </button>
         </div>
         {usage !== null && !isAdmin && (
           <p className="muted usage-line">
-            Perguntas neste mês: {usage.queries} de {usage.queryLimit} · renova em {formatDate(usage.renewsOn)}
+            {t.ask.usage(usage.queries, usage.queryLimit, formatDate(usage.renewsOn, language))}
           </p>
         )}
       </form>
 
-      {error !== null && <Alert kind="error">{error}</Alert>}
+      {error !== null && <Alert kind="error">{errorMessage(error, t)}</Alert>}
 
       {history.length === 0 && !asking && (
         <div className="examples">
-          <p className="muted">Experimente:</p>
-          {EXAMPLES.map((example) => (
+          {t.ask.note !== null && <p className="muted">{t.ask.note}</p>}
+          <p className="muted">{t.ask.examplesHeading}</p>
+          {t.ask.examples.map((example) => (
             <button key={example} type="button" className="chip" onClick={() => setQuestion(example)}>
               {example}
             </button>

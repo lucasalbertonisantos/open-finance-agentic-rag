@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { useI18n } from '../i18n/useI18n'
 import { errorMessage } from '../utils/errorMessages'
 import { Alert } from './Alert'
 
@@ -11,10 +12,11 @@ import { Alert } from './Alert'
  */
 export function GeneratedPassword({ password, email }: { password: string; email?: string }) {
   const { login } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [copied, setCopied] = useState(false)
   const [entering, setEntering] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
 
   async function copy() {
     try {
@@ -32,7 +34,7 @@ export function GeneratedPassword({ password, email }: { password: string; email
       await login(account, password)
       navigate('/perguntar')
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(failure)
       setEntering(false)
     }
   }
@@ -40,23 +42,22 @@ export function GeneratedPassword({ password, email }: { password: string; email
   return (
     <div className="generated-password">
       <Alert kind="warning">
-        Esta é a sua senha. Ela aparece <strong>só agora</strong>: guarde em um gerenciador de senhas antes de sair
-        desta página.
+        {t.password.warning}
       </Alert>
       <div className="password-box">
         <code data-testid="password">{password}</code>
         <button type="button" onClick={() => void copy()}>
-          {copied ? 'Copiada' : 'Copiar'}
+          {copied ? t.password.copied : t.password.copy}
         </button>
       </div>
-      {error !== null && <Alert kind="error">{error}</Alert>}
+      {error !== null && <Alert kind="error">{errorMessage(error, t)}</Alert>}
       {email ? (
         <button type="button" disabled={entering} onClick={() => void enter(email)}>
-          {entering ? 'Entrando…' : 'Entrar e fazer uma pergunta'}
+          {entering ? t.password.entering : t.password.enter}
         </button>
       ) : (
         <Link to="/login" className="button">
-          Ir para o login
+          {t.password.goToLogin}
         </Link>
       )}
     </div>

@@ -104,7 +104,8 @@ limits.
 
 The site in [`frontend/`](frontend/README.md) is a React and TypeScript application: signup and
 activation, login, questions with the cited sources, and the account with the usage of the month.
-In production, Caddy serves it and sends `/api` to the backend, on the same address. The browser
+It shows English to browsers in other languages than Portuguese, with a language picker in the
+header. In production, Caddy serves it and sends `/api` to the backend, on the same address. The browser
 keeps the refresh token only in an HttpOnly cookie.
 
 ```

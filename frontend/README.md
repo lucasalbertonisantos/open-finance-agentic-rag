@@ -2,7 +2,7 @@
 
 Web interface of the assistant: a public home page that explains the project, account creation
 and activation, login, password reset, questions with the cited sources, and the usage of the
-month. Built with React 19, TypeScript and Vite.
+month, in Portuguese and English. Built with React 19, TypeScript and Vite.
 
 ## Run
 
@@ -38,6 +38,7 @@ src/
   auth/         session: access token, renewal by cookie, AuthProvider, useAuth, RequireAuth
   components/   pieces shared by the pages (layout, answer, citations, generated password, alerts)
   pages/        one component per route
+  i18n/         language detection, texts in Portuguese and English, I18nProvider, useI18n
   utils/        formatting and error messages
   test/         test setup, fake API and render helper
 ```
@@ -54,6 +55,15 @@ user would: they render the routes with a fake API in place of `fetch`.
 | `/nova-senha` | Ask for a code, or paste one, to get a new password | No |
 | `/perguntar` | Ask, with examples, the answer, its sources and the usage of the month | Yes |
 | `/conta` | Profile and usage | Yes |
+
+## Languages
+
+- Portuguese for a browser in Portuguese, English for any other language. The picker in the
+  header changes it, and the choice stays in `localStorage` for the next visits.
+- The texts live in `i18n/messages.tsx`, without a library: the Portuguese object defines the
+  shape and the English one is typed with it, so a missing text is a compile error.
+- The model answers in the language of the question. The documents are in Portuguese, so the
+  citations stay in Portuguese.
 
 ## Session
 

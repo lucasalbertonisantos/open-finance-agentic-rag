@@ -452,3 +452,14 @@ button:disabled {
 form .link-button {
   margin-left: 1rem;
 }
+
+/* Language picker: last item of the header, pushed to the right with the menu */
+.header .brand {
+  margin-right: auto;
+}
+
+.header .language {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}

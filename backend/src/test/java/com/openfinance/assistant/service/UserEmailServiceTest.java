@@ -58,7 +58,8 @@ class UserEmailServiceTest {
 		emails.sendPasswordReset(user, "CODE-456");
 
 		assertThat(body("New password requested")).contains("CODE-456", "within 30 minutes", "If it was not you",
-				"https://rag.example.com/nova-senha", "Já tenho um código", "POST /api/users/password-reset/confirmation",
+				"https://rag.example.com/nova-senha", "I already have a code", "Já tenho um código",
+				"POST /api/users/password-reset/confirmation",
 				"current password remains valid");
 	}
 

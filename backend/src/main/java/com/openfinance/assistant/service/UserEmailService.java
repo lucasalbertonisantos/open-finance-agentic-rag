@@ -75,7 +75,8 @@ public class UserEmailService {
 				Hello %s,
 
 				Someone asked for a new password for your account. To confirm, paste this code in \
-				%s/nova-senha, under "Já tenho um código", within %d minutes:
+				%s/nova-senha, under "I already have a code" ("Já tenho um código" in Portuguese), \
+				within %d minutes:
 
 				%s
 
